@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { StyleValue } from 'vue'
+import RiskBandChip from '@/components/credor/risk-pulse/RiskBandChip.vue'
+import RiskBlurredScore from '@/components/credor/risk-pulse/RiskBlurredScore.vue'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -14,6 +16,7 @@ import { useSnackbar } from '@/composables/useSnackbar'
 import { formatLenderDate, formatLenderDateTime, formatRupiah } from '@/lib/lender/lender-data'
 import type { BusinessScale, LenderLead } from '@/lib/lender/types'
 import { useLenderPortal } from '@/lib/lender/useLenderPortal'
+import { formatDelta, formatScore } from '@/lib/risk-pulse'
 
 const props = defineProps<{
   open: boolean
@@ -27,7 +30,7 @@ const emit = defineEmits<{
 }>()
 
 const { openLenderLeadDetail } = useAppView()
-const { claimLead } = useLenderPortal()
+const { claimLead, getRiskProfile } = useLenderPortal()
 const { show: showSnackbar } = useSnackbar()
 
 const drawerStyle: StyleValue = {
@@ -42,6 +45,17 @@ const drawerStyle: StyleValue = {
 const isUnclaimed = computed(() => props.lead?.state === 'unclaimed')
 const isClaimed = computed(() => props.lead?.state === 'claimed')
 const isRejected = computed(() => props.lead?.state === 'rejected')
+
+const riskProfile = computed(() => (props.lead ? getRiskProfile(props.lead.id) : null))
+const currentRisk = computed(() => riskProfile.value?.current ?? null)
+const topStrength = computed(() => currentRisk.value?.strengths[0] ?? null)
+const topWatchOut = computed(() => currentRisk.value?.watchOuts[0] ?? null)
+
+function deltaTrend(delta: number): 'up' | 'down' | 'flat' {
+  if (delta > 0) return 'up'
+  if (delta < 0) return 'down'
+  return 'flat'
+}
 
 function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neutral' {
   if (scale === 'Large') return 'info'
@@ -322,6 +336,74 @@ function handleClaimLead() {
                 </span>
                 <span v-else class="lead-drawer__tabular lead-drawer__value-strong">
                   {{ formatRupiah(lead.grossProfit) }}
+                </span>
+              </dd>
+            </div>
+          </dl>
+        </section>
+
+        <section v-if="currentRisk" class="lead-drawer__section" aria-labelledby="drawer-risk-pulse-title">
+          <div class="lead-drawer__section-head">
+            <h2 id="drawer-risk-pulse-title" class="lead-drawer__section-title">Risk Pulse</h2>
+            <span v-if="isUnclaimed" class="lead-drawer__lock-pill" data-locked="true">
+              <img
+                src="/icons/common-actions/lock.svg"
+                alt=""
+                aria-hidden="true"
+                class="lead-drawer__lock-icon"
+              />
+              <span>Claim to unlock</span>
+            </span>
+            <div v-else class="lead-drawer__risk-summary">
+              <RiskBandChip :score="currentRisk.score" />
+              <span class="lead-drawer__risk-score lead-drawer__tabular">
+                {{ formatScore(currentRisk.score) }}
+              </span>
+              <span
+                class="lead-drawer__risk-delta lead-drawer__tabular"
+                :data-trend="deltaTrend(currentRisk.deltaVsPrev)"
+              >
+                {{ formatDelta(currentRisk.deltaVsPrev) }} vs previous month
+              </span>
+            </div>
+          </div>
+
+          <template v-if="isUnclaimed">
+            <RiskBlurredScore
+              :seed="lead.id"
+              size="lg"
+              label="Risk Pulse score hidden until claimed"
+            />
+            <p class="lead-drawer__risk-note">
+              <img
+                src="/icons/common-actions/lock.svg"
+                alt=""
+                aria-hidden="true"
+                class="lead-drawer__inline-icon"
+              />
+              <span>
+                Score, underlying indicators, and counterparty Risk Pulse unlock after claiming this lead.
+              </span>
+            </p>
+          </template>
+
+          <dl v-else-if="topStrength || topWatchOut" class="lead-drawer__risk-signals">
+            <div v-if="topStrength" class="lead-drawer__risk-signal">
+              <dt class="lead-drawer__risk-signal-label" data-tone="positive">Top strength</dt>
+              <dd class="lead-drawer__risk-signal-value">
+                <span>{{ topStrength.area }}: {{ topStrength.label }}</span>
+                <span class="lead-drawer__risk-signal-score lead-drawer__tabular">
+                  {{ formatScore(topStrength.score) }}
+                </span>
+              </dd>
+            </div>
+
+            <div v-if="topWatchOut" class="lead-drawer__risk-signal">
+              <dt class="lead-drawer__risk-signal-label" data-tone="warning">Top watch-out</dt>
+              <dd class="lead-drawer__risk-signal-value">
+                <span>{{ topWatchOut.area }}: {{ topWatchOut.label }}</span>
+                <span class="lead-drawer__risk-signal-score lead-drawer__tabular">
+                  {{ formatScore(topWatchOut.score) }}
                 </span>
               </dd>
             </div>
@@ -689,6 +771,96 @@ function handleClaimLead() {
 
 .lead-drawer__tabular {
   font-variant-numeric: tabular-nums;
+}
+
+.lead-drawer__risk-summary {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--primitives-padding-2);
+}
+
+.lead-drawer__risk-score {
+  color: var(--semantic-text-ach-color-text-default);
+  font-size: var(--primitives-font-sizes-sm);
+  font-weight: 700;
+  line-height: var(--primitives-line-heights-sm);
+}
+
+.lead-drawer__risk-delta {
+  color: var(--semantic-text-ach-color-text-subtle);
+  font-size: var(--primitives-font-sizes-xs);
+  font-weight: 500;
+  line-height: var(--primitives-line-heights-xs);
+}
+
+.lead-drawer__risk-delta[data-trend='up'] {
+  color: var(--semantic-text-success-ach-color-text-success);
+}
+
+.lead-drawer__risk-delta[data-trend='down'] {
+  color: var(--semantic-text-error-ach-color-text-error);
+}
+
+.lead-drawer__risk-note {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--primitives-padding-1);
+  margin: 0;
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+  line-height: var(--primitives-line-heights-xs);
+}
+
+.lead-drawer__risk-note .lead-drawer__inline-icon {
+  margin-top: 2px;
+}
+
+.lead-drawer__risk-signals {
+  display: flex;
+  flex-direction: column;
+  gap: var(--primitives-padding-2);
+  margin: 0;
+  padding-top: var(--primitives-padding-2);
+  border-top: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-subtle);
+}
+
+.lead-drawer__risk-signal {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lead-drawer__risk-signal-label {
+  color: var(--semantic-text-ach-color-text-subtle);
+  font-size: var(--primitives-font-sizes-xs);
+  font-weight: 600;
+  line-height: var(--primitives-line-heights-xs);
+}
+
+.lead-drawer__risk-signal-label[data-tone='positive'] {
+  color: var(--semantic-text-success-ach-color-text-success);
+}
+
+.lead-drawer__risk-signal-label[data-tone='warning'] {
+  color: var(--semantic-text-warning-ach-color-text-warning);
+}
+
+.lead-drawer__risk-signal-value {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--primitives-padding-2);
+  margin: 0;
+  color: var(--semantic-text-ach-color-text-default);
+  font-size: var(--primitives-font-sizes-xs);
+  line-height: var(--primitives-line-heights-xs);
+}
+
+.lead-drawer__risk-signal-score {
+  flex: 0 0 auto;
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-weight: 600;
 }
 
 .lead-drawer__footer {

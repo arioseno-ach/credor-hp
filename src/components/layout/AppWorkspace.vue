@@ -86,7 +86,7 @@ function closeMobileNav(label?: string) {
         <LenderLoansPage />
       </main>
       <main v-else-if="view.name === 'lender-settings'" class="app-content">
-        <LenderSettingsPage />
+        <LenderSettingsPage :section="view.section" />
       </main>
       <main v-else-if="view.name === 'apply'" class="app-content">
         <CredorFinancingApply :key="JSON.stringify(view.entry)" :entry="view.entry" />

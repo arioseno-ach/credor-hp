@@ -1,0 +1,108 @@
+.rp-hero {
+  /* Pinned at one gutter top and left; runs off the right and bottom. */
+  .rh-window {
+    position: absolute;
+    top: var(--gutter);
+    left: var(--gutter);
+    width: 600px;
+    height: 440px;
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgb(23 23 23 / 0.06), 0 12px 32px rgb(0 23 64 / 0.10);
+  }
+
+  .rh-window .ss-window__body { background: #fff; }
+
+  .rh-page { padding: 20px 24px; }
+
+  .rh-head {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .rh-title {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 26px;
+    letter-spacing: -0.01em;
+  }
+
+  .rh-tabs {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    margin-top: 16px;
+    border-bottom: 1px solid #e5e5e5;
+  }
+
+  .rh-tab {
+    padding: 8px 0;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .rh-tab--on { box-shadow: inset 0 -2px 0 #262626; }
+
+  .rh-verdict {
+    display: flex;
+    gap: 28px;
+    margin-top: 24px;
+  }
+
+  .rh-dial {
+    position: relative;
+    flex: 0 0 196px;
+  }
+
+  .rh-figure {
+    position: absolute;
+    top: 62px;
+    right: 0;
+    left: 0;
+    font-size: 40px;
+    font-weight: 600;
+    line-height: 44px;
+    letter-spacing: -0.02em;
+    text-align: center;
+  }
+
+  .rh-figure small {
+    color: #525252;
+    font-size: 15px;
+    font-weight: 400;
+    letter-spacing: 0;
+  }
+
+  .rh-band {
+    display: flex;
+    justify-content: center;
+    margin-top: 8px;
+  }
+
+  .rh-copy {
+    /* Ends one gutter inside the stage: the window bleeds, the verdict doesn't. */
+    flex: 0 0 256px;
+    padding-top: 4px;
+  }
+
+  .rh-claim {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 22px;
+    letter-spacing: -0.01em;
+  }
+
+  .rh-lines {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin-top: 16px;
+  }
+
+  .rh-delta {
+    margin: 16px 0 0;
+    font-size: 11px;
+    font-weight: 500;
+  }
+}

@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { usePartnerAccess } from '@/composables/usePartnerAccess'
 import { useSegmentedIndicator } from '@/composables/useSegmentedIndicator'
 import { useSnackbar } from '@/composables/useSnackbar'
-import { useAppView } from '@/composables/useAppView'
+import { useAppView, type PartnersTab } from '@/composables/useAppView'
 import RiskAccessGranted from './RiskAccessGranted.vue'
 import RiskConsentRequests from './RiskConsentRequests.vue'
 import RiskPartnerLookupDialog from './RiskPartnerLookupDialog.vue'
 import RiskPartnerPortfolio from './RiskPartnerPortfolio.vue'
 import RiskPartnerSummary from './RiskPartnerSummary.vue'
 
-type Tab = 'portfolio' | 'requests' | 'granted'
+type Tab = PartnersTab
 
-const { openRiskPulse } = useAppView()
+const { view, openRiskPulse } = useAppView()
 const { partners, received } = usePartnerAccess()
 const { show } = useSnackbar()
 
@@ -39,9 +39,16 @@ const tabs = computed(() => [
   },
 ])
 
-const tab = ref<Tab>('portfolio')
+const tab = ref<Tab>(view.value.name === 'partners' && view.value.tab ? view.value.tab : 'portfolio')
 const tablist = ref<HTMLElement | null>(null)
 const { indicatorStyle, ready } = useSegmentedIndicator(tablist, () => tab.value)
+
+watch(
+  () => (view.value.name === 'partners' ? view.value.tab : undefined),
+  (nextTab) => {
+    if (nextTab) tab.value = nextTab
+  },
+)
 
 function selectTab(id: Tab, focus = false) {
   tab.value = id
@@ -54,7 +61,6 @@ function moveTab(step: number) {
   selectTab(ids[(ids.indexOf(tab.value) + step + ids.length) % ids.length], true)
 }
 
-const portfolio = ref<InstanceType<typeof RiskPartnerPortfolio> | null>(null)
 const lookupOpen = ref(false)
 const lookupButton = ref<HTMLElement | null>(null)
 
@@ -63,7 +69,7 @@ function openLookup(event: MouseEvent) {
   lookupOpen.value = true
 }
 
-// The NPWP belongs to a partner already listed: say so and take the user to that row.
+// The NPWP belongs to a partner that already shared their score: say so and take the user to that row.
 async function showPartner(id: string) {
   const partner = partners.value.find((item) => item.id === id)
   show({ variant: 'neutral', title: `${partner?.name} is already in your portfolio` })
@@ -72,11 +78,12 @@ async function showPartner(id: string) {
   document.getElementById(`rp-portfolio-${id}`)?.focus()
 }
 
-// A registered company outside the portfolio: the usual request dialog explains and sends the request.
-async function requestAdded(id: string) {
+// A consent link was copied or shared from Request by NPWP: take focus to the row in Portfolio.
+async function focusRequested(id: string) {
   selectTab('portfolio')
   await nextTick()
-  portfolio.value?.openRequest(id)
+  const row = document.getElementById(`rp-portfolio-${id}`)
+  ;(row?.querySelector<HTMLElement>('.ptable__actions button') ?? row)?.focus()
 }
 
 async function answerRequests() {
@@ -153,7 +160,6 @@ async function answerRequests() {
       <div id="pp-panel" class="pp__panel" role="tabpanel" tabindex="0" :aria-labelledby="`pp-tab-${tab}`">
         <RiskPartnerPortfolio
           v-if="tab === 'portfolio'"
-          ref="portfolio"
           :partners="partners"
           id-prefix="rp-portfolio"
         />
@@ -166,7 +172,7 @@ async function answerRequests() {
       v-model:open="lookupOpen"
       :return-focus="lookupButton"
       @found="showPartner"
-      @added="requestAdded"
+      @requested="focusRequested"
     />
   </div>
 </template>

@@ -1,0 +1,49 @@
+.rp-breakdown {
+  .rbd-card {
+    top: var(--gutter);
+    right: var(--gutter);
+    left: var(--gutter);
+    height: 340px;
+  }
+
+  .rbd-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 8px;
+  }
+
+  /* Fixed width so the month rolls in place and the pill never resizes. */
+  .rbd-period {
+    width: 84px;
+    padding: 4px 0;
+    text-align: center;
+    will-change: transform;
+    border: 1px solid #e5e5e5;
+    border-radius: 99px;
+    font-size: 12px;
+    font-weight: 500;
+  }
+
+  .rbd-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  /* RiskScoreHead's wide grid: title, scale, chip, score. */
+  .rbd-row {
+    display: grid;
+    height: 46px;
+    grid-template-columns: minmax(0, 1fr) 120px 86px 52px;
+    align-items: center;
+    gap: 16px;
+    border-top: 1px solid #f5f5f5;
+  }
+
+  .rbd-row:first-child { border-top: 0; }
+
+  .rbd-row .rp-chip { justify-self: start; }
+
+  .rbd-row .rp-score { justify-self: end; }
+}

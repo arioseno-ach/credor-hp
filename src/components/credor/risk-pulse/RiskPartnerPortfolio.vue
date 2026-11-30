@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useAppView } from '@/composables/useAppView'
-import { usePartnerAccess } from '@/composables/usePartnerAccess'
 import RiskPartnerRequestDialog from './RiskPartnerRequestDialog.vue'
 import RiskPartnerTable from './RiskPartnerTable.vue'
 import type { PartnerScore } from './partner-access'
@@ -12,7 +11,6 @@ const props = withDefaults(defineProps<{ partners: PartnerScore[]; limit?: numbe
   idPrefix: 'rp-partner',
 })
 
-const { request, resend } = usePartnerAccess()
 const { openPartnerReport, openConsentPage } = useAppView()
 
 const rows = computed(() => (props.limit ? props.partners.slice(0, props.limit) : props.partners))
@@ -32,7 +30,6 @@ function focusRow() {
   ;(row?.querySelector<HTMLElement>('.ptable__actions button') ?? row)?.focus()
 }
 
-// The Partners page opens the request dialog for a company it just added from an NPWP check.
 defineExpose({ openRequest })
 </script>
 
@@ -42,9 +39,9 @@ defineExpose({ openRequest })
     :id-prefix="idPrefix"
     :compact="!!limit"
     @request="openRequest"
+    @share="openRequest"
     @open="openConsentPage"
-    @resend="resend"
     @report="openPartnerReport"
   />
-  <RiskPartnerRequestDialog v-model:open="requestOpen" :partner="active" @sent="request" @closed="focusRow" />
+  <RiskPartnerRequestDialog v-model:open="requestOpen" :partner="active" @closed="focusRow" />
 </template>

@@ -17,6 +17,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
+import RiskBandChip from '@/components/credor/risk-pulse/RiskBandChip.vue'
+import { formatScore } from '@/lib/risk-pulse'
 import { useSnackbar } from '@/composables/useSnackbar'
 import {
   formatLenderDate,
@@ -38,6 +40,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   openRepayment: []
   openContract: [contractId: string]
+  openRiskPulse: []
 }>()
 
 const { show: showSnackbar } = useSnackbar()
@@ -48,7 +51,16 @@ const {
   updateOfferTerms,
   uploadContract,
   requestData,
+  getRiskProfile,
+  getLoanRisk,
 } = useLenderPortal()
+
+const riskSnapshot = computed(() => getRiskProfile(props.lead.id)?.current)
+const loanRisk = computed(() => getLoanRisk(props.lead.id))
+
+function signedDelta(value: number) {
+  return `${value > 0 ? '+' : ''}${value.toFixed(1)}`
+}
 
 const uploadDialogOpen = ref(false)
 const contractFileName = ref('')
@@ -341,6 +353,30 @@ function confirmRejectLead() {
           :has-action="false"
           :dismissible="false"
         />
+
+        <!-- Risk Pulse Snapshot -->
+        <div v-if="riskSnapshot" class="offer-risk">
+          <div class="offer-risk__top">
+            <span class="offer-risk__title">Risk Pulse</span>
+            <RiskBandChip :score="riskSnapshot.score" />
+            <span class="offer-tabular offer-risk__score">{{ formatScore(riskSnapshot.score) }}</span>
+            <span
+              class="offer-tabular offer-risk__delta"
+              :class="{ 'offer-text-error': riskSnapshot.deltaVsPrev < 0 }"
+            >{{ signedDelta(riskSnapshot.deltaVsPrev) }}</span>
+          </div>
+          <p v-if="riskSnapshot.strengths[0]" class="offer-risk__line">
+            <span class="offer-risk__label">Top strength</span>
+            {{ riskSnapshot.strengths[0].label }}
+          </p>
+          <p v-if="riskSnapshot.watchOuts[0]" class="offer-risk__line">
+            <span class="offer-risk__label">Top watch-out</span>
+            {{ riskSnapshot.watchOuts[0].label }}
+          </p>
+          <Button type="button" variant="link" color="primary" @click="emit('openRiskPulse')">
+            View full RiskPulse
+          </Button>
+        </div>
 
         <!-- Pefindo Check -->
         <div class="offer-pefindo">
@@ -691,6 +727,31 @@ function confirmRejectLead() {
           <span>Last synced: {{ formatLenderDateTime(lead.lastSyncedAt ?? lead.submittedAt) }}</span>
         </p>
 
+        <div v-if="loanRisk" class="offer-risk">
+          <div class="offer-risk__top">
+            <span class="offer-risk__title">Risk since disbursement</span>
+          </div>
+          <dl class="offer-summary-list offer-summary-list--compact">
+            <div class="offer-summary-list__row">
+              <dt>At Disbursement</dt>
+              <dd class="offer-tabular">{{ formatScore(loanRisk.scoreAtDisbursement) }}</dd>
+            </div>
+            <div class="offer-summary-list__row">
+              <dt>Current</dt>
+              <dd class="offer-tabular">{{ formatScore(loanRisk.currentScore) }}</dd>
+            </div>
+            <div class="offer-summary-list__row">
+              <dt>Change</dt>
+              <dd class="offer-tabular" :class="{ 'offer-text-error': loanRisk.deltaSinceDisbursement < 0 }">
+                {{ signedDelta(loanRisk.deltaSinceDisbursement) }}
+              </dd>
+            </div>
+          </dl>
+          <p v-if="loanRisk.watchlist && loanRisk.watchlistReason" class="offer-risk__line offer-text-error">
+            {{ loanRisk.watchlistReason }}
+          </p>
+        </div>
+
         <dl class="offer-summary-list">
           <div class="offer-summary-list__row">
             <dt>Approved Amount</dt>
@@ -1039,6 +1100,46 @@ function confirmRejectLead() {
   border-color: var(--component-badge-neutral-border);
   background: var(--component-badge-neutral-background);
   color: var(--component-badge-neutral-text);
+}
+
+.offer-risk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--primitives-padding-2);
+  padding: var(--primitives-padding-3);
+  border: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-subtle);
+  border-radius: var(--primitives-border-radius-md);
+  background: var(--semantic-bg-ach-color-bg-canvas);
+}
+
+.offer-risk__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--primitives-padding-2);
+}
+
+.offer-risk__title {
+  margin-right: auto;
+  color: var(--semantic-text-ach-color-text-default);
+  font-size: var(--primitives-font-sizes-sm);
+  font-weight: 600;
+}
+
+.offer-risk__score {
+  font-weight: 600;
+}
+
+.offer-risk__delta,
+.offer-risk__line {
+  margin: 0;
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+}
+
+.offer-risk__label {
+  display: block;
+  font-weight: 600;
 }
 
 .offer-pefindo {

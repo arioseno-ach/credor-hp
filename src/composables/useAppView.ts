@@ -1,8 +1,11 @@
 import { computed, nextTick, ref } from 'vue'
 import { usePersonalisationDrawer } from '@/composables/usePersonalisationDrawer'
+import type { LenderSettingsSection } from '@/lib/lender/types'
 import { usePrototypeState } from '@/lib/prototype/usePrototypeState'
 
+export type { LenderSettingsSection }
 export type PortalId = 'achilles' | 'lender'
+export type PartnersTab = 'portfolio' | 'requests' | 'granted'
 export type LenderLeadTab = 'unclaimed' | 'claimed' | 'rejected'
 export type LenderDetailTab = 'borrower' | 'loan' | 'risk-pulse'
 export type LenderNavSection = 'leads' | 'loans' | 'settings'
@@ -19,23 +22,23 @@ export type AppView =
   | { name: 'apply'; entry: ApplyEntry }
   | { name: 'application'; id: string; justSubmitted: boolean }
   | { name: 'risk-pulse' }
-  | { name: 'partners' }
+  | { name: 'partners'; tab?: PartnersTab; focusId?: string }
   /** A partner's Company Health report, readable once they share it. */
   | { name: 'partner-report'; partnerId: string }
   | { name: 'transactions'; tabId: string }
   /** Sales transactions list; `focusId` names a new row to land on after creating it. */
   | { name: 'sales'; focusId?: string }
   | { name: 'sales-create' }
-  /** The public consent page a partner opens from the request email, outside the signed-in app shell. */
-  | { name: 'consent'; partnerId: string }
+  /** Consent request page opened either by an external partner link or from Partners > Received. */
+  | { name: 'consent'; partnerId: string; received?: boolean }
   | { name: 'lender-leads'; tab?: LenderLeadTab; drawerId?: string }
   | { name: 'lender-lead-detail'; id: string; tab?: LenderDetailTab }
   | { name: 'lender-loan-detail'; id: string; tab?: LenderDetailTab }
   | { name: 'lender-contract'; id: string; contractId: string; from: 'leads' | 'loans' }
   | { name: 'lender-loans'; drawerId?: string }
-  | { name: 'lender-settings'; section?: 'integrations' }
+  | { name: 'lender-settings'; section?: LenderSettingsSection }
 
-const CONSENT_HASH = /^#\/consent\/([\w-]+)$/
+const CONSENT_HASH = /^#\/consent\/(?:(received)\/)?([\w-]+)$/
 
 // A shared consent link (#/consent/<partner id>) opens straight on the consent page.
 const REPORT_HASH = /^#\/partner-report\/([\w-]+)$/
@@ -47,7 +50,7 @@ const LENDER_LEAD_DETAIL_HASH = /^#\/lender\/leads\/([\w-]+)\/?$/
 const LENDER_LOANS_HASH = /^#\/lender\/loans\/?$/
 const LENDER_LOAN_DETAIL_HASH = /^#\/lender\/loans\/([\w-]+)\/?$/
 const LENDER_CONTRACT_HASH = /^#\/lender\/(leads|loans)\/([\w-]+)\/contracts\/([\w-]+)\/?$/
-const LENDER_SETTINGS_HASH = /^#\/lender\/settings(?:\/integrations)?\/?$/
+const LENDER_SETTINGS_HASH = /^#\/lender\/settings(?:\/([\w/-]+))?\/?$/
 
 function parseLenderLeadTab(raw: string | null): LenderLeadTab {
   if (raw === 'claimed' || raw === 'rejected') return raw
@@ -106,8 +109,16 @@ function parseLenderHash(hash: string): AppView | null {
     }
   }
 
-  if (LENDER_SETTINGS_HASH.test(pathPart)) {
-    return { name: 'lender-settings', section: 'integrations' }
+  const settingsMatch = LENDER_SETTINGS_HASH.exec(pathPart)
+  if (settingsMatch) {
+    const rawSubpath = settingsMatch[1] ?? ''
+    if (rawSubpath === 'integrations') {
+      return { name: 'lender-settings', section: 'integrations' }
+    }
+    if (rawSubpath === 'risk-pulse/datapoints' || rawSubpath === 'datapoints') {
+      return { name: 'lender-settings', section: 'risk-pulse-datapoints' }
+    }
+    return { name: 'lender-settings', section: 'risk-pulse-layers' }
   }
 
   return { name: 'lender-leads', tab: 'unclaimed' }
@@ -115,8 +126,14 @@ function parseLenderHash(hash: string): AppView | null {
 
 // Shared links: a consent link (#/consent/<id>), a partner report (#/partner-report/<id>), or a Lender Portal route (#/lender/...).
 function viewFromHash(): AppView | null {
-  const consent = CONSENT_HASH.exec(window.location.hash)?.[1]
-  if (consent) return { name: 'consent', partnerId: consent }
+  const consentMatch = CONSENT_HASH.exec(window.location.hash)
+  if (consentMatch) {
+    return {
+      name: 'consent',
+      partnerId: consentMatch[2],
+      received: consentMatch[1] === 'received',
+    }
+  }
   const report = REPORT_HASH.exec(window.location.hash)?.[1]
   if (report) return { name: 'partner-report', partnerId: report }
   return parseLenderHash(window.location.hash)
@@ -223,7 +240,7 @@ export function useAppView() {
     focusHeading()
   }
 
-  function openPartners() {
+  async function openPartners(tab?: PartnersTab, focusId?: string) {
     // Leaving a consent page opened from a link drops the link, so a reload lands in the app.
     if (
       CONSENT_HASH.test(window.location.hash) ||
@@ -232,8 +249,12 @@ export function useAppView() {
     ) {
       history.replaceState(null, '', window.location.pathname)
     }
-    view.value = { name: 'partners' }
-    focusHeading()
+    view.value = { name: 'partners', tab, focusId }
+    if (!focusId) return focusHeading()
+    window.scrollTo({ top: 0 })
+    await nextTick()
+    const row = document.getElementById(focusId)
+    ;(row?.querySelector<HTMLElement>('.ptable__actions button') ?? row)?.focus()
   }
 
   async function openSales(focusId?: string) {
@@ -252,9 +273,15 @@ export function useAppView() {
   }
 
   function openConsentPage(partnerId: string) {
-    // The address bar shows the same link the email carries, so a reload stays on the consent page.
+    // The address bar shows the same link shared with the partner, so a reload stays on the consent page.
     history.replaceState(null, '', `#/consent/${partnerId}`)
-    view.value = { name: 'consent', partnerId }
+    view.value = { name: 'consent', partnerId, received: false }
+    window.scrollTo({ top: 0 })
+  }
+
+  function openReceivedConsent(receivedId: string) {
+    history.replaceState(null, '', `#/consent/received/${receivedId}`)
+    view.value = { name: 'consent', partnerId: receivedId, received: true }
     window.scrollTo({ top: 0 })
   }
 
@@ -321,10 +348,20 @@ export function useAppView() {
     }
   }
 
-  function openLenderSettings() {
-    history.replaceState(null, '', '#/lender/settings/integrations')
-    view.value = { name: 'lender-settings', section: 'integrations' }
-    focusHeading()
+  function openLenderSettings(section: LenderSettingsSection = 'risk-pulse-layers') {
+    const hashMap: Record<LenderSettingsSection, string> = {
+      'risk-pulse-layers': '#/lender/settings/risk-pulse',
+      'risk-pulse-datapoints': '#/lender/settings/risk-pulse/datapoints',
+      integrations: '#/lender/settings/integrations',
+    }
+    const wasSettings = view.value.name === 'lender-settings'
+    history.replaceState(null, '', hashMap[section])
+    view.value = { name: 'lender-settings', section }
+    if (!wasSettings) {
+      focusHeading()
+    } else {
+      window.scrollTo({ top: 0 })
+    }
   }
 
   /** `focusId` names the control that opened the page we are leaving; it gets focus back when it exists. */
@@ -363,6 +400,7 @@ export function useAppView() {
     openPartners,
     openPartnerReport,
     openConsentPage,
+    openReceivedConsent,
     openSales,
     openSalesCreate,
     openTransactions,

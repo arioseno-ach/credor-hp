@@ -1,41 +1,35 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button'
-import { consentLink } from '@/composables/useAppView'
-import { useSnackbar } from '@/composables/useSnackbar'
+import { usePartnerAccess } from '@/composables/usePartnerAccess'
 import RiskBandChip from './RiskBandChip.vue'
 import RiskBlurredScore from './RiskBlurredScore.vue'
 import RiskIconAction from './RiskIconAction.vue'
 import RiskStatusPill, { type StatusTone } from './RiskStatusPill.vue'
-import { canConsent, formatNpwp, PARTNER_REPORT_URL, type PartnerScore } from './partner-access'
+import { formatNpwp, PARTNER_REPORT_URL, type PartnerScore } from './partner-access'
 
 /** `compact` is the Company Health preview: no Last transaction column and no row count, so it fits the chapter card. */
 defineProps<{ partners: PartnerScore[]; idPrefix: string; compact?: boolean }>()
 
 const emits = defineEmits<{
   request: [id: string]
-  /** Opens the consent page the partner gets by email. */
+  /** Opens the Share dialog to copy the link or send to additional emails. */
+  share: [id: string]
+  /** Opens the consent page the partner gets from the shared link. */
   open: [id: string]
-  resend: [id: string]
   report: [id: string]
 }>()
 
-const { show } = useSnackbar()
+const { copyConsentLink } = usePartnerAccess()
 
-// The one note beside the status: when access ends, when it was sent, or why it is still waiting.
+// The one note beside the status: when access ends or when the request was created.
 function requestNote(partner: PartnerScore) {
   if (partner.status === 'unlocked') return `until ${partner.accessUntil}`
-  if (partner.status === 'pending') return canConsent(partner) ? `sent ${partner.requestedOn}` : 'waiting for their auth key'
-  return partner.requestedOn ?? ''
-}
-
-// For sending the consent link another way, such as WhatsApp.
-async function copyLink(partner: PartnerScore) {
-  try {
-    await navigator.clipboard.writeText(consentLink(partner.id))
-    show({ variant: 'success', title: 'Consent link copied', description: `Send it to ${partner.name} by WhatsApp or chat.` })
-  } catch {
-    show({ variant: 'error', title: 'Could not copy the link', description: 'Open the link and copy it from the address bar.' })
+  if (partner.status === 'pending') {
+    const count = partner.sentEmails?.length ?? 0
+    if (count > 0) return `emailed · ${partner.requestedOn}`
+    return partner.requestedOn ? `requested ${partner.requestedOn}` : 'awaiting reply'
   }
+  return partner.requestedOn ?? ''
 }
 
 const access: Record<PartnerScore['status'], { tone: StatusTone; label: string }> = {
@@ -109,18 +103,18 @@ const access: Record<PartnerScore['status'], { tone: StatusTone; label: string }
                   icon="/icons/communications/link.svg"
                   label="Copy link"
                   :aria-label="`Copy consent link for ${partner.name}`"
-                  @click="copyLink(partner)"
+                  @click="copyConsentLink(partner.id)"
                 />
                 <RiskIconAction
-                  icon="/icons/communications/forward-to-inbox.svg"
-                  :label="`Resend email to ${partner.email}`"
-                  :aria-label="`Resend request email to ${partner.name} at ${partner.email}`"
-                  @click="emits('resend', partner.id)"
+                  icon="/icons/social/share.svg"
+                  label="Share or send by email"
+                  :aria-label="`Share consent request with ${partner.name}`"
+                  @click="emits('share', partner.id)"
                 />
                 <RiskIconAction
                   icon="/icons/ui-actions/open-in-new.svg"
                   label="Open consent page"
-                  :aria-label="`Open consent page sent to ${partner.name}`"
+                  :aria-label="`Open consent page for ${partner.name}`"
                   @click="emits('open', partner.id)"
                 />
               </template>

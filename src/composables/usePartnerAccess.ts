@@ -1,13 +1,16 @@
 import { ref } from 'vue'
+import type { CompanyIdentity } from '@/components/credor/personalisation'
 import { useSnackbar } from '@/composables/useSnackbar'
 import {
   accessUntil,
   achillesDirectory,
+  buildCompanyIdentity,
   formatAccessDate,
   initialPartnerScores,
   initialReceived,
   newConsentCode,
   nextStatus,
+  normalizeNpwpPair,
   npwpDigits,
   type PartnerAccessEvent,
   type PartnerScore,
@@ -15,9 +18,53 @@ import {
 
 export type PartnerLookup =
   | { kind: 'invalid' }
-  | { kind: 'portfolio'; partner: PartnerScore }
-  | { kind: 'registered'; partner: Omit<PartnerScore, 'status' | 'lastTransaction'> }
-  | { kind: 'unregistered' }
+  | { kind: 'portfolio'; partner: PartnerScore; company: CompanyIdentity }
+  | { kind: 'registered'; partner: Omit<PartnerScore, 'status' | 'lastTransaction'>; company: CompanyIdentity }
+  | { kind: 'external'; npwp16: string; company: CompanyIdentity }
+
+function buildConsentUrl(partnerId: string): string {
+  return `${window.location.origin}${window.location.pathname}#/consent/${partnerId}`
+}
+
+function legacyCopy(text: string): boolean {
+  const textarea = document.createElement('textarea')
+  textarea.value = text
+  textarea.setAttribute('readonly', '')
+  textarea.style.position = 'fixed'
+  textarea.style.opacity = '0'
+  document.body.appendChild(textarea)
+  textarea.select()
+  try {
+    return document.execCommand('copy')
+  } finally {
+    textarea.remove()
+  }
+}
+
+async function writeClipboard(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text)
+      return true
+    }
+    return legacyCopy(text)
+  } catch {
+    return legacyCopy(text)
+  }
+}
+
+function companyInitials(name: string): string {
+  return (
+    name
+      .replace(/^(PT|CV|UD)\s+/i, '')
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((word) => word[0])
+      .join('')
+      .toUpperCase() || 'CO'
+  )
+}
 
 // Module-level, like useSnackbar: the Risk Pulse chapter and the Partners page share one prototype state.
 const partners = ref(initialPartnerScores())
@@ -34,17 +81,67 @@ export function usePartnerAccess() {
     return partner
   }
 
-  function request(id: string) {
-    const partner = update(id, 'request', { requestedOn: formatAccessDate(new Date()), consentCode: newConsentCode() })
-    if (partner) show({ variant: 'success', title: `Request sent to ${partner.name}`, description: 'We will let you know when they reply.' })
+  function ensurePending(id: string): PartnerScore | undefined {
+    const partner = partners.value.find((item) => item.id === id)
+    if (!partner) return
+    if (partner.status === 'locked' || partner.status === 'declined') {
+      return update(id, 'request', {
+        requestedOn: formatAccessDate(new Date()),
+        consentCode: newConsentCode(),
+      })
+    }
+    partner.consentCode ??= newConsentCode()
+    partner.requestedOn ??= formatAccessDate(new Date())
+    return partner
   }
 
-  // Prototype: resending only says where the email went; a real resend would also renew the link.
-  function resend(id: string) {
-    const partner = partners.value.find((item) => item.id === id)
-    if (partner?.status === 'pending') {
-      show({ variant: 'success', title: 'Request email sent again', description: `Sent to ${partner.email}.` })
+  /** Marks a partner request as active (without sending any email) when finished in link-only mode. */
+  function activateLinkRequest(id: string): PartnerScore | undefined {
+    return ensurePending(id)
+  }
+
+  /** Copies the consent link to clipboard (never opens native browser share). */
+  async function copyConsentLink(id: string, activateRequest = false): Promise<boolean> {
+    const partner = activateRequest ? ensurePending(id) : partners.value.find((item) => item.id === id)
+    if (!partner) return false
+    const ok = await writeClipboard(buildConsentUrl(partner.id))
+    if (ok) {
+      show({
+        variant: 'success',
+        title: 'Consent link copied',
+        description: `Share it with ${partner.name} to request their score.`,
+      })
+    } else {
+      show({
+        variant: 'error',
+        title: 'Could not copy the link',
+        description: 'Open the consent page and copy the link from the address bar.',
+      })
     }
+    return ok
+  }
+
+  /** Sends the consent request email to one or more recipient addresses entered in the Share dialog. */
+  function sendRequestEmails(id: string, recipients: string[]) {
+    const partner = ensurePending(id)
+    if (!partner || !recipients.length) return
+    const merged = [...(partner.sentEmails ?? [])]
+    for (const addr of recipients) {
+      if (!merged.some((existing) => existing.toLowerCase() === addr.toLowerCase())) {
+        merged.push(addr)
+      }
+    }
+    partner.sentEmails = merged
+    partner.email ||= merged[0]
+    const summary =
+      recipients.length === 1
+        ? `Sent to ${recipients[0]}.`
+        : `Sent to ${recipients[0]} and ${recipients.length - 1} ${recipients.length - 1 === 1 ? 'other' : 'others'}.`
+    show({
+      variant: 'success',
+      title: `Request emailed to ${partner.name}`,
+      description: summary,
+    })
   }
 
   /** The partner's reply from the consent link. No snackbar: the person on that page is the partner, not the requester. */
@@ -57,7 +154,10 @@ export function usePartnerAccess() {
       partner.requestedOn ??= formatAccessDate(new Date())
       partner.consentCode ??= newConsentCode()
     }
-    update(id, accepted ? 'accept' : 'decline', accepted ? { accessUntil: accessUntil(new Date()) } : {})
+    update(id, accepted ? 'accept' : 'decline', {
+      authKeyReady: accepted ? true : partner.authKeyReady,
+      ...(accepted ? { accessUntil: accessUntil(new Date()) } : {}),
+    })
   }
 
   function completeSetup(id: string) {
@@ -87,12 +187,44 @@ export function usePartnerAccess() {
   function lookup(value: string): PartnerLookup {
     const digits = npwpDigits(value)
     if (digits.length !== 15 && digits.length !== 16) return { kind: 'invalid' }
-    // A 15-digit entry matches the same company as its 16-digit form with a leading 0.
-    const match = (npwp: string) => npwp === digits || npwp === `0${digits}`
+    const { npwp16 } = normalizeNpwpPair(digits)
+    const match = (npwp: string) => npwp === digits || npwp === npwp16 || `0${npwp}` === npwp16
     const partner = partners.value.find((item) => match(item.npwp))
-    if (partner) return { kind: 'portfolio', partner }
+    if (partner) {
+      return { kind: 'portfolio', partner, company: buildCompanyIdentity(partner.npwp, partner.name) }
+    }
     const listed = achillesDirectory.find((item) => match(item.npwp))
-    return listed ? { kind: 'registered', partner: listed } : { kind: 'unregistered' }
+    if (listed) {
+      return { kind: 'registered', partner: listed, company: buildCompanyIdentity(listed.npwp, listed.name) }
+    }
+    return { kind: 'external', npwp16, company: buildCompanyIdentity(npwp16) }
+  }
+
+  /** Ensures any looked-up company (portfolio, Achilles directory, or external DJP NPWP) is in the portfolio list and returns its id. */
+  function ensureFromLookup(found: Exclude<PartnerLookup, { kind: 'invalid' }>): string {
+    if (found.kind === 'portfolio') return found.partner.id
+    if (found.kind === 'registered') {
+      addFromDirectory(found.partner.id)
+      return found.partner.id
+    }
+    const existing = partners.value.find((item) => item.npwp === found.npwp16)
+    if (existing) return existing.id
+    const id = `djp-${found.npwp16}`
+    const score = 1.6 + (Number(found.npwp16.slice(-4)) % 30) / 10
+    partners.value.unshift({
+      id,
+      name: found.company.name,
+      initials: companyInitials(found.company.name),
+      npwp: found.npwp16,
+      email: '',
+      lastTransaction: '',
+      onAchilles: false,
+      authKeyReady: false,
+      score,
+      updatedOn: '01 Nov 2026',
+      status: 'locked',
+    })
+    return id
   }
 
   /**
@@ -104,7 +236,7 @@ export function usePartnerAccess() {
     const existing = partners.value.find((item) => item.npwp === npwp || item.npwp === `0${npwp}`)
     if (existing) return existing
     const id = `buyer-${npwp}`
-    const initials = buyer.name.replace(/^(PT|CV|UD)\s+/i, '').split(/\s+/).slice(0, 2).map((word) => word[0]).join('').toUpperCase()
+    const initials = companyInitials(buyer.name)
     const score = 1.5 + (Number(npwp.slice(-4)) % 30) / 10
     partners.value.push({ id, name: buyer.name, initials, npwp, email: buyer.email, lastTransaction: '', onAchilles: false, authKeyReady: true, score, updatedOn: '01 Nov 2026', status: 'locked' })
     return partners.value[partners.value.length - 1]
@@ -114,9 +246,23 @@ export function usePartnerAccess() {
   function addFromDirectory(id: string) {
     const listed = achillesDirectory.find((item) => item.id === id)
     if (listed && !partners.value.some((item) => item.id === id)) {
-      partners.value.push({ ...listed, lastTransaction: '', status: 'locked' })
+      partners.value.unshift({ ...listed, lastTransaction: '', status: 'locked' })
     }
   }
 
-  return { partners, received, request, resend, answerFromLink, completeSetup, answerReceived, revokeReceived, lookup, addFromDirectory, addBuyer }
+  return {
+    partners,
+    received,
+    activateLinkRequest,
+    copyConsentLink,
+    sendRequestEmails,
+    answerFromLink,
+    completeSetup,
+    answerReceived,
+    revokeReceived,
+    lookup,
+    ensureFromLookup,
+    addFromDirectory,
+    addBuyer,
+  }
 }

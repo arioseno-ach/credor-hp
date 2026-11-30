@@ -13,8 +13,8 @@ const { view } = useAppView()
 
 <template>
   <ToastProvider>
-    <!-- The partner opens the consent page from an email without signing in, so it has no app shell. -->
-    <RiskConsentPage v-if="view.name === 'consent'" :partner-id="view.partnerId" />
+    <!-- Consent requests use the same standalone view whether opened by a partner link or from Received. -->
+    <RiskConsentPage v-if="view.name === 'consent'" :partner-id="view.partnerId" :received="view.received" />
     <SidebarProvider v-else>
       <AppWorkspace />
     </SidebarProvider>

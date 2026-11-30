@@ -7,9 +7,8 @@ import RiskPartnerRequestDialog from '@/components/credor/risk-pulse/RiskPartner
 import { npwpDigits, PARTNER_REPORT_URL } from '@/components/credor/risk-pulse/partner-access'
 import { bandFor, bandStrong } from '@/components/credor/risk-pulse/shared'
 import { scoreBandIndex } from '@/lib/risk-pulse'
-import { consentLink, partnerReportLink } from '@/composables/useAppView'
+import { partnerReportLink } from '@/composables/useAppView'
 import { usePartnerAccess } from '@/composables/usePartnerAccess'
-import { useSnackbar } from '@/composables/useSnackbar'
 
 /**
  * The buyer's RiskPulse score while creating a sale. One anatomy for every state:
@@ -18,8 +17,7 @@ import { useSnackbar } from '@/composables/useSnackbar'
  */
 const props = defineProps<{ npwp: string; email: string; name: string }>()
 
-const { partners, lookup, addFromDirectory, addBuyer, request, resend } = usePartnerAccess()
-const { show } = useSnackbar()
+const { partners, lookup, addFromDirectory, addBuyer, copyConsentLink } = usePartnerAccess()
 
 const digits = computed(() => npwpDigits(props.npwp))
 const valid = computed(() => digits.value.length === 15 || digits.value.length === 16)
@@ -77,17 +75,6 @@ function openRequest() {
   requestOpen.value = true
 }
 
-async function copyLink() {
-  if (!partner.value) return
-  try {
-    await navigator.clipboard.writeText(consentLink(partner.value.id))
-    show({ variant: 'success', title: 'Consent link copied', description: `Send it to ${partner.value.name} by WhatsApp or chat.` })
-  } catch {
-    show({ variant: 'error', title: 'Could not copy the link', description: 'Try again, or resend the email instead.' })
-  }
-}
-
-
 function focusPanel() {
   document.getElementById('buyer-pulse')?.focus()
 }
@@ -111,8 +98,8 @@ function focusPanel() {
           <RiskIconAction icon="/icons/ui-actions/file-download.svg" label="Download PDF" :aria-label="`Download PDF report of ${partner.name}`" :href="PARTNER_REPORT_URL" />
         </template>
         <template v-else-if="state === 'pending' && partner">
-          <RiskIconAction icon="/icons/communications/link.svg" label="Copy link" :aria-label="`Copy consent link for ${partner.name}`" @click="copyLink" />
-          <RiskIconAction icon="/icons/communications/forward-to-inbox.svg" label="Resend email" :aria-label="`Resend request email to ${partner.name}`" @click="resend(partner.id)" />
+          <RiskIconAction icon="/icons/communications/link.svg" label="Copy link" :aria-label="`Copy consent link for ${partner.name}`" @click="copyConsentLink(partner.id)" />
+          <RiskIconAction icon="/icons/social/share.svg" label="Share or send by email" :aria-label="`Share consent request with ${partner.name}`" @click="requestOpen = true" />
         </template>
         <!-- White on the glow: the one action here, without the weight of a dark primary button. -->
         <Button v-else class="bp__request" color="inverse" size="small" type="button" @click="openRequest">
@@ -149,7 +136,7 @@ function focusPanel() {
       </div>
     </div>
 
-    <RiskPartnerRequestDialog v-model:open="requestOpen" :partner="partner ?? null" @sent="request" @closed="focusPanel" />
+    <RiskPartnerRequestDialog v-model:open="requestOpen" :partner="partner ?? null" @closed="focusPanel" />
   </section>
 </template>
 
