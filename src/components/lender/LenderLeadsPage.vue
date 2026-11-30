@@ -59,11 +59,11 @@ const loanTypeOptions: { value: LoanTypeFilter; label: string }[] = [
 
 const riskBandOptions: { value: RiskBandFilter; label: string }[] = [
   { value: 'all', label: 'All Risk Bands' },
-  { value: 'Excellent', label: 'Excellent' },
-  { value: 'Very Good', label: 'Very Good' },
-  { value: 'Good', label: 'Good' },
-  { value: 'Fair', label: 'Fair' },
-  { value: 'Poor', label: 'Poor' },
+  { value: 'Strong', label: 'Strong' },
+  { value: 'Stable', label: 'Stable' },
+  { value: 'Moderate', label: 'Moderate' },
+  { value: 'Watch', label: 'Watch' },
+  { value: 'Needs attention', label: 'Needs attention' },
 ]
 
 const rowsPerPageOptions = [5, 10, 25, 50]

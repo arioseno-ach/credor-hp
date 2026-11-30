@@ -75,7 +75,7 @@ export function formatNpwp(npwp: string): string {
 const extras = [
   { id: 'baja-perkasa', name: 'PT Baja Perkasa Konstruksi', initials: 'BP', lastTransaction: '2 months ago' },
   { id: 'sinar-pangan', name: 'CV Sinar Pangan Lestari', initials: 'SP', lastTransaction: '4 months ago' },
-  // Shared scores across every band, Poor to Excellent (Sumber Logistik is the Very Good one).
+  // Shared scores across every band, Needs attention to Strong (Sumber Logistik is the Stable one).
   { id: 'arunika-tekstil', name: 'PT Arunika Tekstil Nusantara', initials: 'AT', lastTransaction: '1 month ago' },
   { id: 'bintang-retail', name: 'PT Bintang Retail Sejahtera', initials: 'BR', lastTransaction: '3 weeks ago' },
   { id: 'cahaya-farma', name: 'PT Cahaya Farma Indonesia', initials: 'CF', lastTransaction: '9 days ago' },

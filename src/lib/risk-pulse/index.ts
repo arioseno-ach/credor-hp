@@ -47,7 +47,7 @@ export const riskPulseReport = data as RiskPulseReport
 export const RISK_SCORE_MIN = 1
 export const RISK_SCORE_MAX = 5
 
-export const riskBands = ['Poor', 'Fair', 'Good', 'Very Good', 'Excellent'] as const
+export const riskBands = ['Needs attention', 'Watch', 'Moderate', 'Stable', 'Strong'] as const
 export type RiskBand = (typeof riskBands)[number]
 
 /** Scores are shown with one decimal, so bands are read from the rounded value. */
@@ -299,7 +299,7 @@ export const verdict = {
 
 export type SummaryTier = 'low' | 'mid' | 'high'
 
-/** Poor and Fair read as low, Good as mid, Very Good and Excellent as high. */
+/** Needs attention and Watch read as low, Moderate as mid, Stable and Strong as high. */
 export function summaryTier(score: number): SummaryTier {
   const band = scoreBandIndex(score)
   return band <= 1 ? 'low' : band === 2 ? 'mid' : 'high'
