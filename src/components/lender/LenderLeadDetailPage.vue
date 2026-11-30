@@ -16,7 +16,11 @@ import {
   formatRupiah,
 } from '@/lib/lender/lender-data'
 import { useLenderPortal } from '@/lib/lender/useLenderPortal'
+import RiskBandChip from '@/components/credor/risk-pulse/RiskBandChip.vue'
+import RiskBlurredScore from '@/components/credor/risk-pulse/RiskBlurredScore.vue'
+import { formatScore } from '@/lib/risk-pulse'
 import LenderOfferSidebar from './LenderOfferSidebar.vue'
+import LenderRiskPulseTab from './LenderRiskPulseTab.vue'
 import LenderPageHeader from './LenderPageHeader.vue'
 import LenderRepaymentModal from './LenderRepaymentModal.vue'
 
@@ -32,7 +36,13 @@ const props = withDefaults(
 )
 
 const { openLenderLeads, openLenderLoans, openLenderContract } = useAppView()
-const { getDetailRecord } = useLenderPortal()
+const {
+  getDetailRecord,
+  getRiskProfile,
+  getCounterpartyRisk,
+  requestCounterpartyScore,
+  approveCounterpartyScoreDemo,
+} = useLenderPortal()
 const { show: showSnackbar } = useSnackbar()
 
 const activeTab = ref<LenderDetailTab>(props.initialTab)
@@ -48,6 +58,37 @@ watch(
 
 const record = computed(() => getDetailRecord(props.id))
 const isUnclaimed = computed(() => record.value?.state === 'unclaimed')
+
+const riskCurrent = computed(() => (record.value ? getRiskProfile(record.value.id)?.current : undefined))
+const riskDeltaText = computed(() => {
+  const d = riskCurrent.value?.deltaVsPrev ?? 0
+  return `${d > 0 ? '+' : ''}${d.toFixed(1)}`
+})
+const counterpartyRisk = computed(() =>
+  record.value ? getCounterpartyRisk(record.value.id, record.value.collateral.counterpartyName) : undefined,
+)
+
+function handleRequestCounterpartyScore() {
+  if (!record.value) return
+  const ok = requestCounterpartyScore(record.value.id, record.value.collateral.counterpartyName)
+  showSnackbar({
+    variant: ok ? 'success' : 'neutral',
+    title: ok ? 'Score requested' : 'Request already sent',
+    description: ok
+      ? `${record.value.collateral.counterpartyName} will be asked to share their RiskPulse score.`
+      : 'Waiting for the counterparty to respond.',
+  })
+}
+
+function handleApproveCounterpartyScore() {
+  if (!record.value) return
+  const ok = approveCounterpartyScoreDemo(record.value.id, record.value.collateral.counterpartyName)
+  showSnackbar({
+    variant: ok ? 'success' : 'neutral',
+    title: ok ? 'Score shared' : 'Nothing to approve',
+    description: ok ? 'Prototype helper: the counterparty approved your request.' : 'No pending request found.',
+  })
+}
 
 const displayCompanyName = computed(() => {
   if (!record.value) return ''
@@ -238,6 +279,29 @@ function handleOpenContract(contractId: string) {
             <div class="lender-detail__meta-cell">
               <dt>Sub-Type</dt>
               <dd>{{ record.subType }}</dd>
+            </div>
+            <div v-if="riskCurrent" class="lender-detail__meta-cell">
+              <dt>Risk Pulse</dt>
+              <dd>
+                <span v-if="isUnclaimed" class="lender-detail__risk-pill lender-detail__risk-pill--static">
+                  <RiskBandChip :score="riskCurrent.score" />
+                  <span class="lender-detail__risk-hint">Full score after claim</span>
+                </span>
+                <button
+                  v-else
+                  type="button"
+                  class="lender-detail__risk-pill"
+                  aria-label="Open RiskPulse tab"
+                  @click="activeTab = 'risk-pulse'"
+                >
+                  <RiskBandChip :score="riskCurrent.score" />
+                  <span class="lender-detail__tabular lender-detail__risk-score">{{ formatScore(riskCurrent.score) }}</span>
+                  <span
+                    class="lender-detail__tabular lender-detail__risk-delta"
+                    :class="{ 'lender-detail__risk-delta--neg': riskCurrent.deltaVsPrev < 0 }"
+                  >{{ riskDeltaText }}</span>
+                </button>
+              </dd>
             </div>
           </dl>
         </section>
@@ -484,6 +548,33 @@ function handleOpenContract(contractId: string) {
                 </div>
 
                 <div class="lender-detail__fact">
+                  <dt>Counterparty Risk Pulse</dt>
+                  <dd>
+                    <span v-if="isUnclaimed" class="lender-detail__masked-value">
+                      <img src="/icons/common-actions/lock.svg" alt="" class="lender-detail__inline-lock" />
+                      Available after claiming this lead
+                    </span>
+                    <span v-else-if="counterpartyRisk?.status === 'shared' && counterpartyRisk.score != null" class="lender-detail__cp-risk">
+                      <RiskBandChip :score="counterpartyRisk.score" />
+                      <span class="lender-detail__tabular">{{ formatScore(counterpartyRisk.score) }}</span>
+                      <span v-if="counterpartyRisk.paymentNote" class="lender-detail__risk-hint">{{ counterpartyRisk.paymentNote }}</span>
+                    </span>
+                    <span v-else-if="counterpartyRisk?.status === 'requested'" class="lender-detail__cp-risk">
+                      <span class="lender-detail__risk-hint">Pending consent</span>
+                      <Button type="button" size="small" variant="outline" color="primary" @click="handleApproveCounterpartyScore">
+                        Simulate approval
+                      </Button>
+                    </span>
+                    <span v-else class="lender-detail__cp-risk">
+                      <RiskBlurredScore :seed="record.collateral.counterpartyName" />
+                      <Button type="button" size="small" variant="outline" color="primary" @click="handleRequestCounterpartyScore">
+                        Request score
+                      </Button>
+                    </span>
+                  </dd>
+                </div>
+
+                <div class="lender-detail__fact">
                   <dt>Counterparty NPWP</dt>
                   <dd class="lender-detail__tabular">{{ record.collateral.counterpartyNpwp }}</dd>
                 </div>
@@ -599,7 +690,7 @@ function handleOpenContract(contractId: string) {
             </div>
           </div>
 
-          <!-- Tab 3: RiskPulse Phase 1 Placeholder -->
+          <!-- Tab 3: RiskPulse -->
           <div
             v-show="activeTab === 'risk-pulse'"
             id="lender-detail-panel-risk-pulse"
@@ -607,47 +698,15 @@ function handleOpenContract(contractId: string) {
             aria-labelledby="lender-detail-tab-risk-pulse"
             class="lender-detail__panel"
           >
-            <div class="lender-detail__riskpulse">
-              <div class="lender-detail__riskpulse-head">
-                <img src="/logo/logo-riskpulse.svg" alt="RiskPulse" class="lender-detail__riskpulse-logo" />
-                <span class="lender-detail__badge lender-detail__badge--info">Phase 2 Preview</span>
-              </div>
-
-              <h3 class="lender-detail__riskpulse-title">RiskPulse Credit Intelligence</h3>
-              <p class="lender-detail__riskpulse-copy">
-                Detailed RiskPulse scoring, pillar breakdowns, tax compliance signals, and counterparty network intelligence will be integrated here in Phase 2.
-              </p>
-
-              <Alert
-                v-if="isUnclaimed"
-                status="neutral"
-                title-text="Lead not yet claimed"
-                description-text="Claim this lead first so borrower entity data is ready when Phase 2 RiskPulse enrichment runs."
-                :has-action="false"
-                :dismissible="false"
-              />
-
-              <div class="lender-detail__riskpulse-grid">
-                <div class="lender-detail__riskpulse-item">
-                  <span class="lender-detail__riskpulse-item-label">Credit Score Band</span>
-                  <span class="lender-detail__riskpulse-item-val lender-detail__tabular">
-                    {{ record.leadScore ? `${record.leadScore} / 100` : 'Pending Phase 2 sync' }}
-                  </span>
-                </div>
-                <div class="lender-detail__riskpulse-item">
-                  <span class="lender-detail__riskpulse-item-label">Tax &amp; e-Faktur Signals</span>
-                  <span class="lender-detail__riskpulse-item-val">
-                    {{ record.collateral.eFakturStatus }} collateral tax invoice
-                  </span>
-                </div>
-                <div class="lender-detail__riskpulse-item">
-                  <span class="lender-detail__riskpulse-item-label">Counterparty Network</span>
-                  <span class="lender-detail__riskpulse-item-val">
-                    {{ record.collateral.counterpartyName }}
-                  </span>
-                </div>
-              </div>
-            </div>
+            <Alert
+              v-if="isUnclaimed"
+              status="neutral"
+              title-text="Lead not yet claimed"
+              description-text="Claim this lead to unlock the full RiskPulse score and breakdown."
+              :has-action="false"
+              :dismissible="false"
+            />
+            <LenderRiskPulseTab v-else :lead-id="record.id" />
           </div>
         </section>
       </div>
@@ -658,6 +717,7 @@ function handleOpenContract(contractId: string) {
         :source="props.source"
         @open-repayment="repaymentModalOpen = true"
         @open-contract="handleOpenContract"
+        @open-risk-pulse="activeTab = 'risk-pulse'"
       />
     </div>
 
@@ -1286,6 +1346,52 @@ function handleOpenContract(contractId: string) {
   font-size: var(--primitives-font-sizes-sm);
   font-weight: 500;
   overflow-wrap: anywhere;
+}
+
+.lender-detail__risk-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--primitives-padding-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  border-radius: var(--primitives-border-radius-sm);
+}
+
+.lender-detail__risk-pill--static {
+  cursor: default;
+}
+
+button.lender-detail__risk-pill:focus-visible {
+  outline: var(--primitives-border-width-default) solid var(--semantic-text-ach-color-text-secondary);
+  outline-offset: 2px;
+}
+
+.lender-detail__risk-score {
+  font-weight: 600;
+}
+
+.lender-detail__risk-delta {
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+}
+
+.lender-detail__risk-delta--neg {
+  color: var(--semantic-text-error-ach-color-text-error);
+}
+
+.lender-detail__risk-hint {
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+}
+
+.lender-detail__cp-risk {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--primitives-padding-2);
 }
 
 .lender-detail__tabular {

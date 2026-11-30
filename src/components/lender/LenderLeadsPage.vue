@@ -1,23 +1,29 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
+import RiskBandChip from '@/components/credor/risk-pulse/RiskBandChip.vue'
+import RiskBlurredScore from '@/components/credor/risk-pulse/RiskBlurredScore.vue'
 import { Button } from '@/components/ui/button'
 import { Pagination } from '@/components/ui/pagination'
 import { useAppView, type LenderLeadTab } from '@/composables/useAppView'
 import { useSnackbar } from '@/composables/useSnackbar'
 import { formatRupiah } from '@/lib/lender/lender-data'
-import type { BusinessScale, LenderLead, LenderLoanType } from '@/lib/lender/types'
+import { bandLabel } from '@/lib/lender/risk-pulse-adapter'
+import type { BusinessScale, LenderLead, LenderLoanType, LenderRiskProfile } from '@/lib/lender/types'
 import { useLenderPortal } from '@/lib/lender/useLenderPortal'
+import { formatDelta, formatScore, type RiskBand } from '@/lib/risk-pulse'
 import LenderLeadDrawer from './LenderLeadDrawer.vue'
 import LenderPageHeader from './LenderPageHeader.vue'
 
 type LoanTypeFilter = 'all' | LenderLoanType
+type RiskBandFilter = 'all' | RiskBand
 
 const { view, openLenderLeads } = useAppView()
-const { leads, unclaimedLeads, claimedLeads, rejectedLeads } = useLenderPortal()
+const { leads, unclaimedLeads, claimedLeads, rejectedLeads, getRiskProfile } = useLenderPortal()
 const { show: showSnackbar } = useSnackbar()
 
 const activeTab = ref<LenderLeadTab>('unclaimed')
 const loanTypeFilter = ref<LoanTypeFilter>('all')
+const riskBandFilter = ref<RiskBandFilter>('all')
 const rowsPerPage = ref<number>(10)
 const currentPage = ref<number>(1)
 const drawerOpen = ref<boolean>(false)
@@ -49,6 +55,15 @@ const loanTypeOptions: { value: LoanTypeFilter; label: string }[] = [
   { value: 'AR Invoice Financing', label: 'AR Invoice Financing' },
   { value: 'AP Invoice Financing', label: 'AP Invoice Financing' },
   { value: 'Free Financing', label: 'Free Financing' },
+]
+
+const riskBandOptions: { value: RiskBandFilter; label: string }[] = [
+  { value: 'all', label: 'All Risk Bands' },
+  { value: 'Excellent', label: 'Excellent' },
+  { value: 'Very Good', label: 'Very Good' },
+  { value: 'Good', label: 'Good' },
+  { value: 'Fair', label: 'Fair' },
+  { value: 'Poor', label: 'Poor' },
 ]
 
 const rowsPerPageOptions = [5, 10, 25, 50]
@@ -91,16 +106,40 @@ const tabLeads = computed<LenderLead[]>(() => {
   return unclaimedLeads.value
 })
 
+const riskProfileById = computed<Record<string, LenderRiskProfile>>(() => {
+  const map: Record<string, LenderRiskProfile> = {}
+  for (const lead of leads.value) {
+    map[lead.id] = getRiskProfile(lead.id)
+  }
+  return map
+})
+
+const hasActiveFilters = computed(
+  () =>
+    loanTypeFilter.value !== 'all' ||
+    (activeTab.value !== 'unclaimed' && riskBandFilter.value !== 'all'),
+)
+
 const filteredLeads = computed<LenderLead[]>(() => {
-  if (loanTypeFilter.value === 'all') return tabLeads.value
-  return tabLeads.value.filter((lead) => lead.loanType === loanTypeFilter.value)
+  return tabLeads.value.filter((lead) => {
+    if (loanTypeFilter.value !== 'all' && lead.loanType !== loanTypeFilter.value) {
+      return false
+    }
+    if (activeTab.value !== 'unclaimed' && riskBandFilter.value !== 'all') {
+      const score = riskProfileById.value[lead.id]?.current.score
+      if (score === undefined || bandLabel(score) !== riskBandFilter.value) {
+        return false
+      }
+    }
+    return true
+  })
 })
 
 const totalPages = computed(() =>
   Math.max(1, Math.ceil(filteredLeads.value.length / rowsPerPage.value)),
 )
 
-watch([loanTypeFilter, rowsPerPage], () => {
+watch([loanTypeFilter, riskBandFilter, rowsPerPage], () => {
   currentPage.value = 1
 })
 
@@ -184,9 +223,16 @@ function handleViewDetail() {
   drawerLeadId.value = null
 }
 
-function resetLoanTypeFilter() {
+function resetFilters() {
   loanTypeFilter.value = 'all'
+  riskBandFilter.value = 'all'
   currentPage.value = 1
+}
+
+function deltaTrend(delta: number): 'up' | 'down' | 'flat' {
+  if (delta > 0) return 'up'
+  if (delta < 0) return 'down'
+  return 'flat'
 }
 
 async function copyApplicationNumber(applicationNumber: string) {
@@ -266,25 +312,49 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
       </div>
 
       <div class="lender-leads__toolbar">
-        <div class="lender-leads__filter">
-          <label for="lender-leads-loan-type" class="lender-leads__filter-label">
-            Loan Type
-          </label>
-          <div class="lender-leads__select-wrap">
-            <select
-              id="lender-leads-loan-type"
-              v-model="loanTypeFilter"
-              class="lender-leads__select"
-            >
-              <option
-                v-for="option in loanTypeOptions"
-                :key="option.value"
-                :value="option.value"
+        <div class="lender-leads__filters">
+          <div class="lender-leads__filter">
+            <label for="lender-leads-loan-type" class="lender-leads__filter-label">
+              Loan Type
+            </label>
+            <div class="lender-leads__select-wrap">
+              <select
+                id="lender-leads-loan-type"
+                v-model="loanTypeFilter"
+                class="lender-leads__select"
               >
-                {{ option.label }}
-              </option>
-            </select>
-            <span class="lender-leads__select-chevron" aria-hidden="true"></span>
+                <option
+                  v-for="option in loanTypeOptions"
+                  :key="option.value"
+                  :value="option.value"
+                >
+                  {{ option.label }}
+                </option>
+              </select>
+              <span class="lender-leads__select-chevron" aria-hidden="true"></span>
+            </div>
+          </div>
+
+          <div v-if="activeTab !== 'unclaimed'" class="lender-leads__filter">
+            <label for="lender-leads-risk-band" class="lender-leads__filter-label">
+              Risk Band
+            </label>
+            <div class="lender-leads__select-wrap">
+              <select
+                id="lender-leads-risk-band"
+                v-model="riskBandFilter"
+                class="lender-leads__select"
+              >
+                <option
+                  v-for="option in riskBandOptions"
+                  :key="option.value"
+                  :value="option.value"
+                >
+                  {{ option.label }}
+                </option>
+              </select>
+              <span class="lender-leads__select-chevron" aria-hidden="true"></span>
+            </div>
           </div>
         </div>
       </div>
@@ -307,6 +377,7 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
                 <th scope="col">Loan Details</th>
                 <th scope="col">Estimated Loan</th>
                 <th scope="col">Business Scale</th>
+                <th scope="col">Risk Pulse</th>
                 <th scope="col" class="leads-table__actions-head">Action</th>
               </tr>
             </thead>
@@ -397,6 +468,30 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
                   </span>
                 </td>
 
+                <td class="leads-table__risk-pulse">
+                  <template v-if="lead.state === 'unclaimed'">
+                    <RiskBlurredScore
+                      :seed="lead.id"
+                      label="Risk Pulse score hidden until claimed"
+                    />
+                    <span class="leads-table__sub">Claim to reveal</span>
+                  </template>
+                  <template v-else>
+                    <div class="leads-table__risk-head">
+                      <RiskBandChip :score="riskProfileById[lead.id].current.score" />
+                      <span class="leads-table__risk-score lender-leads__tabular">
+                        {{ formatScore(riskProfileById[lead.id].current.score) }}
+                      </span>
+                    </div>
+                    <span
+                      class="leads-table__risk-delta lender-leads__tabular"
+                      :data-trend="deltaTrend(riskProfileById[lead.id].current.deltaVsPrev)"
+                    >
+                      {{ formatDelta(riskProfileById[lead.id].current.deltaVsPrev) }} vs previous month
+                    </span>
+                  </template>
+                </td>
+
                 <td class="leads-table__actions">
                   <Button
                     variant="outline"
@@ -422,27 +517,27 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
           />
           <p class="lender-leads__empty-title">
             {{
-              loanTypeFilter === 'all'
+              !hasActiveFilters
                 ? `No ${activeTabMeta.label.toLowerCase()} yet`
-                : 'No leads match the selected loan type'
+                : 'No leads match the selected filters'
             }}
           </p>
           <p class="lender-leads__empty-desc">
             {{
-              loanTypeFilter === 'all'
+              !hasActiveFilters
                 ? 'Leads moved into this stage will appear here automatically.'
-                : `There are no ${activeTabMeta.label.toLowerCase()} under ${loanTypeFilter}.`
+                : `Try adjusting or resetting the active filters for ${activeTabMeta.label.toLowerCase()}.`
             }}
           </p>
           <Button
-            v-if="loanTypeFilter !== 'all'"
+            v-if="hasActiveFilters"
             variant="outline"
             color="neutral"
             size="small"
             type="button"
-            @click="resetLoanTypeFilter"
+            @click="resetFilters"
           >
-            Reset filter
+            Reset filters
           </Button>
         </div>
 
@@ -653,6 +748,57 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
   border-bottom: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-subtle);
 }
 
+.lender-leads__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--primitives-padding-4);
+}
+
+.lender-leads__scoring-pill {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--primitives-padding-2);
+  padding: var(--primitives-padding-1) var(--primitives-padding-3);
+  border: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-subtle);
+  border-radius: var(--primitives-border-radius-infinite);
+  background: var(--semantic-bg-ach-color-bg-canvas);
+  font-size: var(--primitives-font-sizes-xs);
+  line-height: var(--primitives-line-heights-xs);
+}
+
+.lender-leads__scoring-label {
+  color: var(--semantic-text-ach-color-text-secondary);
+}
+
+.lender-leads__scoring-label strong {
+  color: var(--semantic-text-ach-color-text-default);
+  font-weight: 600;
+}
+
+.lender-leads__scoring-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--semantic-text-ach-color-text-link);
+  font-family: inherit;
+  font-size: var(--primitives-font-sizes-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lender-leads__scoring-link:hover {
+  color: var(--semantic-text-ach-color-text-hover);
+  text-decoration: underline;
+}
+
+.lender-leads__scoring-link:focus-visible {
+  outline: var(--primitives-border-width-2) solid var(--semantic-brand-ach-color-brand-default);
+  outline-offset: 2px;
+  border-radius: var(--primitives-border-radius-xs);
+}
+
 .lender-leads__filter {
   display: flex;
   align-items: center;
@@ -671,7 +817,7 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
   position: relative;
   display: inline-flex;
   align-items: center;
-  min-width: 220px;
+  min-width: 196px;
 }
 
 .lender-leads__select-wrap--compact {
@@ -730,7 +876,6 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
 
 .leads-table {
   width: 100%;
-  min-width: 1040px;
   border-collapse: collapse;
   color: var(--component-table-row-text);
   font-size: var(--primitives-font-sizes-sm);
@@ -738,7 +883,7 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
 }
 
 .leads-table thead th {
-  padding: var(--primitives-padding-3);
+  padding: var(--primitives-padding-3) var(--primitives-padding-2);
   border-bottom: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-subtle);
   background: transparent;
   color: var(--component-table-header-text);
@@ -765,7 +910,7 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
 }
 
 .leads-table tbody td {
-  padding: var(--primitives-padding-3);
+  padding: var(--primitives-padding-3) var(--primitives-padding-2);
   border-bottom: var(--primitives-border-width-default) solid var(--component-table-cell-divider);
   font-weight: 400;
   text-align: left;
@@ -848,7 +993,7 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
 }
 
 .leads-table__loan-type {
-  min-width: 170px;
+  min-width: 128px;
 }
 
 .leads-table__loan-title {
@@ -859,7 +1004,7 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
 }
 
 .leads-table__company {
-  min-width: 190px;
+  min-width: 140px;
 }
 
 .leads-table__masked-row {
@@ -876,11 +1021,45 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
 }
 
 .leads-table__industry {
-  min-width: 130px;
+  min-width: 96px;
 }
 
 .leads-table__details {
-  min-width: 210px;
+  min-width: 168px;
+}
+
+.leads-table__risk-pulse {
+  min-width: 124px;
+  white-space: nowrap;
+}
+
+.leads-table__risk-head {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--primitives-padding-2);
+}
+
+.leads-table__risk-score {
+  color: var(--semantic-text-ach-color-text-default);
+  font-size: var(--primitives-font-sizes-sm);
+  font-weight: 600;
+  line-height: var(--primitives-line-heights-sm);
+}
+
+.leads-table__risk-delta {
+  display: block;
+  margin-top: 2px;
+  color: var(--semantic-text-ach-color-text-subtle);
+  font-size: var(--primitives-font-sizes-xs);
+  line-height: var(--primitives-line-heights-xs);
+}
+
+.leads-table__risk-delta[data-trend='up'] {
+  color: var(--semantic-text-success-ach-color-text-success);
+}
+
+.leads-table__risk-delta[data-trend='down'] {
+  color: var(--semantic-text-error-ach-color-text-error);
 }
 
 .leads-table__detail-line {

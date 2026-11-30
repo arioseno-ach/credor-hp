@@ -1,0 +1,92 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+/* Credor look for every Risk Pulse illustration: Inter, neutral-800 ink, blue-50 well. */
+.rp-look .ss-stage {
+  --ss-font: 'Inter', system-ui, sans-serif;
+  --gutter: 24px;
+  overflow: hidden;
+  border-radius: 16px;
+  background: #f2f7ff;
+  color: #262626;
+  font-family: var(--ss-font);
+  font-feature-settings: 'tnum' 1;
+}
+
+.rp-look .rp-card {
+  position: absolute;
+  padding: 20px;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(23 23 23 / 0.06), 0 8px 24px rgb(0 23 64 / 0.08);
+}
+
+.rp-look .rp-h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 22px;
+}
+
+.rp-look .rp-title {
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 18px;
+}
+
+.rp-look .rp-score {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.rp-look .rp-score small {
+  color: #737373;
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.rp-look .rp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--band-bg);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+.rp-look .rp-chip__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--band-dot);
+}
+
+.rp-look .rp-scale {
+  position: relative;
+  display: grid;
+  height: 4px;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 2px;
+}
+
+.rp-look .rp-scale__band { border-radius: 99px; }
+
+.rp-look .rp-scale__marker {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  border-radius: 99px;
+  background: #262626;
+  transform: translateX(-50%);
+  transition: left 900ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.rp-look .rp-gauge { display: block; width: 100%; }

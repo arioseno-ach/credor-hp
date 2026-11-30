@@ -1,3 +1,5 @@
+import type { RiskPulseReport } from '@/lib/risk-pulse'
+
 export type LenderLoanType =
   | 'AR Invoice Financing'
   | 'AP Invoice Financing'
@@ -183,6 +185,7 @@ export interface LoanPortfolioKpis {
   totalActiveLoanValue: number
   overdueLoansCount: number
   nearestDueDate: string | null
+  watchlistCount: number
 }
 
 export type WebhookEventDomain =
@@ -191,9 +194,176 @@ export type WebhookEventDomain =
   | 'Disbursement'
   | 'Collateral & Repayment'
   | 'Collateral Invoice & e-Faktur'
+  | 'Risk Monitoring'
 
 export interface WebhookEventItem {
   event: string
   domain: WebhookEventDomain
   purpose: string
+}
+
+export interface LenderRiskCategoryScore {
+  id: string
+  layerName: string
+  name: string
+  weight: number
+  effectiveSharePct: number
+  score: number | null
+  activeIndicatorsCount: number
+}
+
+export interface LenderRiskArea {
+  id: string
+  name: string
+  weight: number
+  score: number
+  delta: number
+  categories: LenderRiskCategoryScore[]
+}
+
+export type LenderSettingsSection =
+  | 'risk-pulse-layers'
+  | 'risk-pulse-datapoints'
+  | 'integrations'
+
+export type RiskCriteriaDirection =
+  | 'higher'
+  | 'lower'
+  | 'middle'
+  | 'boolean'
+  | 'category'
+
+export type RiskCriteriaUnit =
+  | 'percent'
+  | 'days'
+  | 'months'
+  | 'idr'
+  | 'count'
+  | 'ratio'
+  | 'none'
+
+export type RiskMissingPolicy = 'exclude' | 'default-3' | 'default-2' | 'default-1'
+
+export interface RiskNumericThresholds {
+  t5: number
+  t4: number
+  t3: number
+  t2: number
+}
+
+export interface RiskMiddleThresholds {
+  min5: number
+  max5: number
+  min3: number
+  max3: number
+}
+
+export interface RiskBooleanScores {
+  trueScore: number
+  falseScore: number
+}
+
+export interface LenderRiskDatapointConfig {
+  id: string
+  code: string
+  layerId: string
+  layerName: string
+  categoryName: string
+  name: string
+  definition: string
+  whatIsGood: string
+  kind: 'numeric' | 'boolean' | 'category'
+  direction: RiskCriteriaDirection
+  unit: RiskCriteriaUnit
+  active: boolean
+  weight: number
+  sourceTable: string
+  missingPolicy: RiskMissingPolicy
+  numericThresholds?: RiskNumericThresholds
+  middleThresholds?: RiskMiddleThresholds
+  booleanScores?: RiskBooleanScores
+  categoryScores?: Record<string, number>
+  isCustom?: boolean
+}
+
+export interface LenderRiskCategoryConfig {
+  id: string
+  layerName: string
+  name: string
+  weight: number
+  isCustom?: boolean
+}
+
+export interface LenderRiskLayerConfig {
+  id: string
+  name: string
+  label: string
+  weight: number
+}
+
+export interface LenderWatchlistRules {
+  maxHealthyScore: number
+  maxDropSinceDisbursement: number
+}
+
+export interface LenderScoringProfile {
+  id: string
+  name: string
+  description: string
+  isPreset: boolean
+  updatedAt: string
+  layers: LenderRiskLayerConfig[]
+  categories: LenderRiskCategoryConfig[]
+  datapoints: LenderRiskDatapointConfig[]
+  watchlist: LenderWatchlistRules
+}
+
+export interface LenderRiskSignal {
+  area: string
+  label: string
+  score: number
+  signal: string
+}
+
+export interface LenderRiskSnapshot {
+  monthLabel: string
+  score: number
+  deltaVsPrev: number
+  verdict: string
+  areas: LenderRiskArea[]
+  strengths: LenderRiskSignal[]
+  watchOuts: LenderRiskSignal[]
+  report: RiskPulseReport
+}
+
+export interface LenderRiskCounterparty {
+  rank: number
+  name: string
+  taxInvoices: number
+  dppSharePct: number
+  score: number
+}
+
+export interface LenderRiskProfile {
+  current: LenderRiskSnapshot
+  /** Newest first. */
+  history: LenderRiskSnapshot[]
+  topCounterparties: LenderRiskCounterparty[]
+}
+
+export type CounterpartyRiskStatus = 'shared' | 'unshared' | 'requested'
+
+export interface CounterpartyRisk {
+  status: CounterpartyRiskStatus
+  /** Only present once the counterparty has shared it. */
+  score?: number
+  paymentNote?: string
+}
+
+export interface LoanRiskTracking {
+  scoreAtDisbursement: number
+  currentScore: number
+  deltaSinceDisbursement: number
+  watchlist: boolean
+  watchlistReason?: string
 }

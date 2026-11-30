@@ -1,0 +1,52 @@
+.rp-improve {
+  .rim-card {
+    top: var(--gutter);
+    right: var(--gutter);
+    left: var(--gutter);
+    height: 360px;
+  }
+
+  .rim-steps {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    margin: 16px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .rim-step {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #f5f5f5;
+  }
+
+  .rim-contact {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-top: 16px;
+    padding: 14px 16px;
+    border-radius: 10px;
+    background: #fafafa;
+  }
+
+  .rim-contact-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .rim-button {
+    padding: 7px 14px;
+    border: 1px solid #d4d4d4;
+    border-radius: 8px;
+    background: #fff;
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+}

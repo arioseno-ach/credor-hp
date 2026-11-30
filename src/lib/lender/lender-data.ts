@@ -1551,4 +1551,19 @@ export const WEBHOOK_EVENTS: WebhookEventItem[] = [
     domain: 'Collateral Invoice & e-Faktur',
     purpose: 'Triggered when the linked e-Faktur (PPN tax invoice) is cancelled in OnlinePajak/DJP.',
   },
+  {
+    event: 'RISK_PULSE_SCORE_UPDATED',
+    domain: 'Risk Monitoring',
+    purpose: 'Triggered when a monthly Risk Pulse snapshot updates the score of an active borrower.',
+  },
+  {
+    event: 'RISK_PULSE_BAND_DOWNGRADED',
+    domain: 'Risk Monitoring',
+    purpose: 'Triggered when an active borrower drops one or more Risk Pulse bands since disbursement.',
+  },
+  {
+    event: 'RISK_PULSE_COUNTERPARTY_SHARED',
+    domain: 'Risk Monitoring',
+    purpose: 'Triggered when a collateral counterparty approves sharing their Risk Pulse score with you.',
+  },
 ]

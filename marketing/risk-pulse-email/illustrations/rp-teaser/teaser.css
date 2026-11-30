@@ -1,0 +1,71 @@
+.rp-teaser {
+  .rt-card {
+    top: var(--gutter);
+    right: var(--gutter);
+    left: var(--gutter);
+    bottom: var(--gutter);
+  }
+
+  .rt-head {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .rt-body {
+    display: flex;
+    align-items: center;
+    gap: 28px;
+    margin-top: 20px;
+  }
+
+  /* The score stays out of reach: the arc reads as a gauge, the figure and band don't. */
+  .rt-dial {
+    position: relative;
+    flex: 0 0 196px;
+    filter: blur(3px);
+  }
+
+  .rt-figure {
+    position: absolute;
+    top: 62px;
+    right: 0;
+    left: 0;
+    filter: blur(9px);
+    font-size: 40px;
+    font-weight: 600;
+    line-height: 44px;
+    text-align: center;
+  }
+
+  .rt-figure small { color: #525252; font-size: 15px; font-weight: 400; }
+
+  .rt-band {
+    display: flex;
+    justify-content: center;
+    margin-top: 8px;
+    filter: blur(3px);
+  }
+
+  .rt-lines {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 12px;
+    filter: blur(2px);
+  }
+
+  /* Under the blurred row, centred: says why the score is hidden. */
+  .rt-pill {
+    display: table;
+    margin: 20px auto 0;
+    padding: 8px 14px;
+    border: 1px solid #e5e5e5;
+    border-radius: 99px;
+    background: #fff;
+    box-shadow: 0 4px 16px rgb(0 23 64 / 0.10);
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+}

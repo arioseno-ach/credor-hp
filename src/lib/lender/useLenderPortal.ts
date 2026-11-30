@@ -15,6 +15,14 @@ import type {
   RevenueShareBreakdown,
   WebhookEventItem,
 } from './types'
+import {
+  approveCounterpartyScoreDemo,
+  counterpartyRiskFor,
+  loanRiskFor,
+  requestCounterpartyScore,
+  riskProfileFor,
+} from './risk-pulse-adapter'
+import { activeScoringProfile } from './risk-pulse-config'
 
 export const PLATFORM_SHARE_RATE = 0.2
 export const PPN_RATE = 0.11
@@ -243,6 +251,7 @@ const loanPortfolioKpis = computed<LoanPortfolioKpis>(() => {
     totalActiveLoanValue,
     overdueLoansCount,
     nearestDueDate: sortedDueDates[0] ?? null,
+    watchlistCount: activeOrOverdue.filter((loan) => loanRiskFor(loan.id).watchlist).length,
   }
 })
 
@@ -363,5 +372,11 @@ export function useLenderPortal() {
     signContract,
     requestData,
     getDetailRecord,
+    getRiskProfile: riskProfileFor,
+    getCounterpartyRisk: counterpartyRiskFor,
+    requestCounterpartyScore,
+    approveCounterpartyScoreDemo,
+    getLoanRisk: loanRiskFor,
+    activeScoringProfile,
   }
 }

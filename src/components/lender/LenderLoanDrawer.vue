@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, type StyleValue } from 'vue'
+import RiskBandChip from '@/components/credor/risk-pulse/RiskBandChip.vue'
 import { Button } from '@/components/ui/button'
 import {
   Sheet,
@@ -10,7 +11,9 @@ import {
 } from '@/components/ui/sheet'
 import { useAppView } from '@/composables/useAppView'
 import { formatLenderDate, formatLenderDateTime, formatRupiah } from '@/lib/lender/lender-data'
-import type { LenderLoan, LenderLoanStatus } from '@/lib/lender/types'
+import type { LenderLoan, LenderLoanStatus, LoanRiskTracking } from '@/lib/lender/types'
+import { useLenderPortal } from '@/lib/lender/useLenderPortal'
+import { formatDelta, formatScore } from '@/lib/risk-pulse'
 
 const props = defineProps<{
   open: boolean
@@ -23,6 +26,7 @@ const emit = defineEmits<{
 }>()
 
 const { openLenderLoanDetail } = useAppView()
+const { getLoanRisk } = useLenderPortal()
 
 const drawerStyle: StyleValue = {
   width: 'var(--component-drawer-width)',
@@ -42,6 +46,22 @@ const statusMeta: Record<LenderLoanStatus, { label: string; tone: 'info' | 'erro
 const currentStatus = computed(() => {
   if (!props.loan) return null
   return statusMeta[props.loan.status]
+})
+
+const loanRisk = computed<LoanRiskTracking | null>(() => {
+  if (!props.loan) return null
+  return getLoanRisk(props.loan.id)
+})
+
+const showWatchlistEmphasis = computed(() => {
+  if (!props.loan || !loanRisk.value) return false
+  return props.loan.status !== 'paid' && loanRisk.value.watchlist
+})
+
+const formattedRiskDelta = computed(() => {
+  if (!loanRisk.value) return ''
+  const delta = loanRisk.value.deltaSinceDisbursement === 0 ? 0 : loanRisk.value.deltaSinceDisbursement
+  return formatDelta(delta)
 })
 
 function handleOpenChange(value: boolean) {
@@ -133,6 +153,61 @@ function handleViewDetail() {
               <dd>{{ loan.subType }}</dd>
             </div>
           </dl>
+        </section>
+
+        <section v-if="loanRisk" class="loan-drawer__section" aria-label="At disbursement vs current">
+          <div class="loan-drawer__section-header">
+            <h3 class="loan-drawer__section-title">At disbursement vs current</h3>
+            <span
+              class="loan-drawer__risk-delta"
+              :data-emphasis="showWatchlistEmphasis ? 'true' : 'false'"
+              :data-negative="loanRisk.deltaSinceDisbursement < 0 ? 'true' : 'false'"
+            >
+              {{ formattedRiskDelta }} since disbursement
+            </span>
+          </div>
+
+          <div
+            class="loan-drawer__risk-card"
+            :data-watchlist="showWatchlistEmphasis ? 'true' : 'false'"
+          >
+            <div class="loan-drawer__risk-compare">
+              <div class="loan-drawer__risk-col">
+                <span class="loan-drawer__risk-label">At disbursement</span>
+                <div class="loan-drawer__risk-value-row">
+                  <span class="loan-drawer__risk-score">
+                    {{ formatScore(loanRisk.scoreAtDisbursement) }}
+                  </span>
+                  <span class="loan-drawer__risk-max">/ 5</span>
+                  <RiskBandChip :score="loanRisk.scoreAtDisbursement" />
+                </div>
+              </div>
+
+              <div class="loan-drawer__risk-col">
+                <span class="loan-drawer__risk-label">Current</span>
+                <div class="loan-drawer__risk-value-row">
+                  <span class="loan-drawer__risk-score">
+                    {{ formatScore(loanRisk.currentScore) }}
+                  </span>
+                  <span class="loan-drawer__risk-max">/ 5</span>
+                  <RiskBandChip :score="loanRisk.currentScore" />
+                </div>
+              </div>
+            </div>
+
+            <p
+              v-if="loanRisk.watchlistReason"
+              class="loan-drawer__risk-reason"
+              :data-emphasis="showWatchlistEmphasis ? 'true' : 'false'"
+            >
+              <span
+                v-if="showWatchlistEmphasis"
+                class="loan-drawer__risk-reason-icon"
+                aria-hidden="true"
+              ></span>
+              <span>{{ loanRisk.watchlistReason }}</span>
+            </p>
+          </div>
         </section>
 
         <section class="loan-drawer__section" aria-label="Loan summary">
@@ -444,6 +519,108 @@ function handleViewDetail() {
   font-variant-numeric: tabular-nums;
 }
 
+.loan-drawer__risk-delta {
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+  font-weight: 600;
+  line-height: var(--primitives-line-heights-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.loan-drawer__risk-delta[data-negative='true'] {
+  color: var(--semantic-text-error-ach-color-text-error);
+}
+
+.loan-drawer__risk-delta[data-emphasis='true'] {
+  color: var(--semantic-text-error-ach-color-text-error);
+  font-weight: 700;
+}
+
+.loan-drawer__risk-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--primitives-padding-3);
+  padding: var(--primitives-padding-4);
+  border: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-subtle);
+  border-radius: var(--primitives-border-radius-md);
+  background: var(--semantic-bg-ach-color-bg-canvas);
+}
+
+.loan-drawer__risk-card[data-watchlist='true'] {
+  border-color: var(--semantic-border-warning-ach-color-border-warning);
+  background: var(--semantic-bg-warning-ach-color-bg-warning-surface);
+}
+
+.loan-drawer__risk-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--primitives-padding-4);
+}
+
+.loan-drawer__risk-col {
+  display: flex;
+  flex-direction: column;
+  gap: var(--primitives-padding-1);
+  min-width: 0;
+}
+
+.loan-drawer__risk-label {
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+  line-height: var(--primitives-line-heights-xs);
+}
+
+.loan-drawer__risk-value-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--primitives-padding-2);
+}
+
+.loan-drawer__risk-score {
+  color: var(--semantic-text-ach-color-text-default);
+  font-family: var(--primitives-font-families-display), sans-serif;
+  font-size: var(--primitives-font-sizes-lg);
+  font-weight: 700;
+  line-height: var(--primitives-line-heights-lg);
+  font-variant-numeric: tabular-nums;
+}
+
+.loan-drawer__risk-max {
+  margin-left: calc(-1 * var(--primitives-padding-1));
+  color: var(--semantic-text-ach-color-text-subtle);
+  font-size: var(--primitives-font-sizes-xs);
+  line-height: var(--primitives-line-heights-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.loan-drawer__risk-reason {
+  display: flex;
+  align-items: center;
+  gap: var(--primitives-padding-2);
+  margin: 0;
+  padding-top: var(--primitives-padding-2);
+  border-top: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-subtle);
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+  line-height: var(--primitives-line-heights-xs);
+}
+
+.loan-drawer__risk-reason[data-emphasis='true'] {
+  border-top-color: var(--semantic-border-warning-ach-color-border-warning);
+  color: var(--semantic-text-warning-ach-color-text-warning);
+  font-weight: 600;
+}
+
+.loan-drawer__risk-reason-icon {
+  width: var(--primitives-padding-4);
+  height: var(--primitives-padding-4);
+  flex-shrink: 0;
+  background: currentColor;
+  mask: url('/icons/common-actions/warning.svg') center / contain no-repeat;
+  -webkit-mask: url('/icons/common-actions/warning.svg') center / contain no-repeat;
+}
+
 .loan-drawer__overdue-card {
   display: flex;
   flex-direction: column;
@@ -535,7 +712,8 @@ function handleViewDetail() {
 }
 
 @media (max-width: 540px) {
-  .loan-drawer__grid {
+  .loan-drawer__grid,
+  .loan-drawer__risk-compare {
     grid-template-columns: 1fr;
   }
 }

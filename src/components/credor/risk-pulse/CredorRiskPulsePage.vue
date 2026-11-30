@@ -331,7 +331,9 @@ watch(activeId, async () => {
           </div>
         </div>
         <div v-else class="rp__title-block">
-          <h1 id="risk-pulse-title" ref="titleHeading" class="rp__title" tabindex="-1">Your Company Health</h1>
+          <h1 id="risk-pulse-title" ref="titleHeading" class="rp__title" tabindex="-1">
+            <img class="rp__logo" src="/logo/logo-riskpulse.svg" alt="Credor RiskPulse" />
+          </h1>
           <p class="rp__subtitle">
             {{ verifiedCompany.name }}
             <!-- Only the latest month has a sync date; earlier months are prototype history. -->
@@ -632,6 +634,13 @@ watch(activeId, async () => {
   align-items: flex-end;
   justify-content: space-between;
   gap: var(--primitives-padding-2) var(--primitives-padding-6);
+}
+
+.rp__logo {
+  display: block;
+  height: 28px;
+  width: auto;
+  margin-bottom: var(--primitives-padding-1);
 }
 
 .rp__title {

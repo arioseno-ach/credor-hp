@@ -4,8 +4,36 @@
     {
       "name": "dev",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["dev", "--port", "5174", "--strictPort"],
+      "runtimeArgs": [
+        "dev",
+        "--port",
+        "5174",
+        "--strictPort"
+      ],
       "port": 5174
+    },
+    {
+      "name": "stageshow",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        ".agents/skills/stageshow/node_modules/vite/bin/vite.js",
+        ".agents/skills/stageshow/playground",
+        "--config",
+        ".agents/skills/stageshow/playground/vite.config.ts",
+        "--port",
+        "5190",
+        "--strictPort"
+      ],
+      "port": 5190
+    },
+    {
+      "name": "email",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "-e",
+        "const h=require('http'),f=require('fs'),p=require('path');const r=p.resolve('marketing/risk-pulse-email');const t={'.html':'text/html; charset=utf-8','.png':'image/png','.gif':'image/gif'};h.createServer((q,s)=>{const u=decodeURIComponent(q.url.split('?')[0]);const x=p.join(r,u.endsWith('/')?u+'index.html':u);if(!x.startsWith(r+p.sep))return s.writeHead(403).end();f.readFile(x,(e,b)=>e?s.writeHead(404).end():s.writeHead(200,{'content-type':t[p.extname(x)]||'application/octet-stream'}).end(b))}).listen(5191,'127.0.0.1')"
+      ],
+      "port": 5191
     }
   ]
 }

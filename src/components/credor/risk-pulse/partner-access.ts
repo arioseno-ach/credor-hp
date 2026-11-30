@@ -1,4 +1,5 @@
 import { credorPartners } from '@/components/credor/partners'
+import type { CompanyIdentity } from '@/components/credor/personalisation'
 
 /** Where a partner's business risk score stands for the signed-in company. */
 export type PartnerAccessStatus = 'locked' | 'pending' | 'unlocked' | 'declined'
@@ -19,8 +20,10 @@ export interface PartnerScore {
   status: PartnerAccessStatus
   requestedOn?: string
   accessUntil?: string
-  /** Finance contact the request email goes to. */
+  /** Finance contact on file (suggested in the Share sheet, never auto-emailed unless added). */
   email: string
+  /** Recipient addresses the user explicitly sent the consent link to via email. */
+  sentEmails?: string[]
   /** Issued when a request is sent; the partner quotes it when they reply. */
   consentCode?: string
 }
@@ -132,11 +135,44 @@ export function initialReceived(): ReceivedRequest[] {
   ]
 }
 
-/** Companies registered on Achilles that are not yet in the portfolio; the NPWP check only finds these and the portfolio. */
+/** Companies registered on Achilles that are not yet in the portfolio; any valid NPWP outside these can also be looked up via DJP. */
 export const achillesDirectory: Omit<PartnerScore, 'status' | 'lastTransaction'>[] = [
   { id: 'dir-samudra-energi', name: 'PT Samudra Energi Persada', initials: 'SE', npwp: '0827364519203000', onAchilles: true, authKeyReady: true, score: 3.3, updatedOn: '01 Nov 2026', email: 'finance@samudraenergi.co.id' },
   { id: 'dir-gemilang-tekstil', name: 'PT Gemilang Tekstil Abadi', initials: 'GT', npwp: '0293847561029000', onAchilles: true, authKeyReady: false, score: 2.1, updatedOn: '01 Nov 2026', email: 'admin@gemilangtekstil.co.id' },
 ]
+
+const djpCompanyPrefixes = ['PT Sentosa', 'PT Mandala', 'PT Pratama', 'PT Wijaya', 'PT Nusantara', 'CV Berkah', 'PT Harmoni', 'PT Persada']
+const djpCompanySuffixes = ['Niaga Utama', 'Karya Mandiri', 'Logistik Terpadu', 'Mitra Sejahtera', 'Pangan Abadi', 'Industri Jaya', 'Teknologi Solusi', ' Distribusi Indonesia']
+const djpAddresses = [
+  'Jl. Jend. Sudirman Kav. 52-53, Senayan, Kebayoran Baru, Jakarta Selatan, DKI Jakarta 12190',
+  'Jl. HR Rasuna Said Blok X-5 Kav. 13, Setiabudi, Jakarta Selatan, DKI Jakarta 12950',
+  'Jl. Raya Darmo No. 88, Tegalsari, Surabaya, Jawa Timur 60264',
+  'Jl. Gatot Subroto No. 41, Malabar, Lengkong, Bandung, Jawa Barat 40262',
+  'Jl. Pemuda No. 118, Sekayu, Semarang Tengah, Semarang, Jawa Tengah 50132',
+]
+
+/** Normalizes a 15- or 16-digit NPWP into its 16-digit form and formatted 15-digit legacy display. */
+export function normalizeNpwpPair(raw: string): { npwp16: string; npwp15: string } {
+  const digits = npwpDigits(raw)
+  const npwp16 = digits.length === 15 ? `0${digits}` : digits
+  const legacy15 = npwp16.startsWith('0') ? npwp16.slice(1) : npwp16.slice(0, 15)
+  const npwp15 = legacy15.replace(/^(\d{2})(\d{3})(\d{3})(\d)(\d{3})(\d{3})$/, '$1.$2.$3.$4-$5.$6')
+  return { npwp16, npwp15 }
+}
+
+/** Builds a DJP company identity card record for any known or newly looked-up 15/16-digit NPWP. */
+export function buildCompanyIdentity(rawNpwp: string, knownName?: string): CompanyIdentity {
+  const { npwp16, npwp15 } = normalizeNpwpPair(rawNpwp)
+  const hash = [...npwp16].reduce((sum, ch) => (sum * 31 + ch.charCodeAt(0)) >>> 0, 11)
+  const generatedName = `${djpCompanyPrefixes[hash % djpCompanyPrefixes.length]} ${djpCompanySuffixes[(hash >>> 3) % djpCompanySuffixes.length].trim()}`
+  return {
+    name: knownName ?? generatedName,
+    npwp: npwp16.replace(/(\d{4})(?=\d)/g, '$1 '),
+    npwp15,
+    nitku: `${npwp16}000000`,
+    address: djpAddresses[hash % djpAddresses.length],
+  }
+}
 
 /** A 16-character hex code like the ones Achilles issues for consent requests. */
 export function newConsentCode(): string {
