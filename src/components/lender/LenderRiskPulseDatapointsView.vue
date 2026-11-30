@@ -247,8 +247,8 @@ function handleSave() {
             <th scope="col">Category</th>
             <th scope="col">Definition</th>
             <th scope="col">What is good</th>
-            <th scope="col">Status</th>
-            <th scope="col">Weight</th>
+            <th scope="col" class="rp-dp__col-status">Status</th>
+            <th scope="col" class="rp-dp__col-weight">Weight</th>
           </tr>
         </thead>
         <tbody>
@@ -310,7 +310,7 @@ function handleSave() {
                 }}
               </td>
 
-              <td class="rp-dp__nowrap">
+              <td class="rp-dp__nowrap rp-dp__col-status">
                 <label class="rp-dp__switch">
                   <input
                     type="checkbox"
@@ -326,7 +326,7 @@ function handleSave() {
                 </label>
               </td>
 
-              <td class="rp-dp__nowrap rp-dp__tabular">
+              <td class="rp-dp__nowrap rp-dp__tabular rp-dp__col-weight">
                 {{ formatWeight(dp.weight) }}
               </td>
             </tr>
@@ -547,7 +547,8 @@ function handleSave() {
 .rp-dp__table {
   width: 100%;
   min-width: 860px;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   color: var(--component-table-row-text);
   font-size: var(--primitives-font-sizes-xs);
   line-height: var(--primitives-line-heights-xs);
@@ -556,6 +557,7 @@ function handleSave() {
 .rp-dp__table thead th {
   padding: var(--primitives-padding-2) var(--primitives-padding-3);
   border-bottom: var(--primitives-border-width-default) solid var(--component-table-cell-divider);
+  background: var(--component-card-background);
   color: var(--component-table-header-text);
   font-size: var(--primitives-font-sizes-xs);
   font-weight: 600;
@@ -566,6 +568,7 @@ function handleSave() {
 .rp-dp__table tbody td {
   padding: var(--primitives-padding-2) var(--primitives-padding-3);
   border-bottom: var(--primitives-border-width-default) solid var(--component-table-cell-divider);
+  background: var(--component-card-background);
   vertical-align: middle;
 }
 
@@ -576,8 +579,38 @@ function handleSave() {
 }
 
 .rp-dp__col-exp {
-  width: 28px;
+  box-sizing: border-box;
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  width: 36px;
+  min-width: 36px;
   padding-right: 0;
+}
+
+.rp-dp__col-status {
+  box-sizing: border-box;
+  position: sticky;
+  right: 84px;
+  z-index: 2;
+  width: 118px;
+  min-width: 118px;
+  border-left: var(--primitives-border-width-default) solid var(--component-table-cell-divider);
+}
+
+.rp-dp__col-weight {
+  box-sizing: border-box;
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  width: 84px;
+  min-width: 84px;
+}
+
+.rp-dp__table thead th.rp-dp__col-exp,
+.rp-dp__table thead th.rp-dp__col-status,
+.rp-dp__table thead th.rp-dp__col-weight {
+  z-index: 3;
 }
 
 .rp-dp__row[data-inactive='true'] {

@@ -1,15 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { Button } from '@/components/ui/button'
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog'
-import { Input } from '@/components/ui/input'
 import { useSnackbar } from '@/composables/useSnackbar'
 import { useLenderRiskPulseConfig } from '@/lib/lender/risk-pulse-config'
 import type { LenderRiskCategoryConfig, LenderRiskLayerConfig } from '@/lib/lender/types'
@@ -22,7 +13,6 @@ const {
   markDirty,
   selectScoringProfile,
   saveDraftScoringProfile,
-  addDraftLayer,
   addDraftCategory,
   removeDraftCategory,
 } = useLenderRiskPulseConfig()
@@ -36,11 +26,6 @@ const expandedLayers = ref<Record<string, boolean>>({
 })
 
 const newCategoryNames = ref<Record<string, string>>({})
-
-// Add layer dialog
-const addLayerDialogOpen = ref(false)
-const newLayerName = ref('')
-const newLayerWeight = ref(0.2)
 
 function toggleLayer(layerId: string) {
   expandedLayers.value[layerId] = !expandedLayers.value[layerId]
@@ -98,35 +83,12 @@ function handleSave() {
     description: `Layer and category weights saved for ${saved.name}.`,
   })
 }
-
-function openAddLayerDialog() {
-  newLayerName.value = ''
-  newLayerWeight.value = 0.2
-  addLayerDialogOpen.value = true
-}
-
-function handleCreateLayer() {
-  if (!newLayerName.value.trim()) return
-  const created = addDraftLayer(newLayerName.value, newLayerWeight.value)
-  if (!created) return
-  expandedLayers.value[created.id] = true
-  addLayerDialogOpen.value = false
-}
 </script>
 
 <template>
   <section class="rp-layers" aria-labelledby="rp-layers-heading">
     <div class="rp-layers__top">
       <h2 id="rp-layers-heading" class="rp-layers__title">Layer and Category</h2>
-      <Button
-        type="button"
-        variant="default"
-        color="primary"
-        size="small"
-        @click="openAddLayerDialog"
-      >
-        Add layer
-      </Button>
     </div>
 
     <div class="rp-layers__toolbar">
@@ -278,49 +240,6 @@ function handleCreateLayer() {
       </div>
     </div>
 
-    <Dialog v-model:open="addLayerDialogOpen">
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add layer</DialogTitle>
-          <DialogDescription>
-            Add a new scoring layer to this RiskPulse profile.
-          </DialogDescription>
-        </DialogHeader>
-
-        <form class="rp-layers__dialog-form" @submit.prevent="handleCreateLayer">
-          <div class="rp-layers__dialog-field">
-            <label for="new-layer-name" class="rp-layers__dialog-label">Layer name</label>
-            <Input
-              id="new-layer-name"
-              v-model="newLayerName"
-              placeholder="e.g. BUREAU & EXTERNAL"
-              required
-            />
-          </div>
-
-          <div class="rp-layers__dialog-field">
-            <label for="new-layer-weight" class="rp-layers__dialog-label">Weight</label>
-            <Input
-              id="new-layer-weight"
-              v-model.number="newLayerWeight"
-              type="number"
-              min="0"
-              max="1"
-              step="0.05"
-            />
-          </div>
-
-          <DialogFooter>
-            <Button type="button" variant="outline" color="neutral" @click="addLayerDialogOpen = false">
-              Cancel
-            </Button>
-            <Button type="submit" variant="default" color="primary" :disabled="!newLayerName.trim()">
-              Add layer
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
   </section>
 </template>
 
@@ -620,25 +539,6 @@ function handleCreateLayer() {
   border-color: var(--component-input-border-focus);
   outline: var(--primitives-border-width-2) solid var(--component-input-border-focus);
   outline-offset: 1px;
-}
-
-.rp-layers__dialog-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--primitives-padding-4);
-  margin-top: var(--primitives-padding-2);
-}
-
-.rp-layers__dialog-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--primitives-padding-1);
-}
-
-.rp-layers__dialog-label {
-  color: var(--semantic-text-ach-color-text-default);
-  font-size: var(--primitives-font-sizes-xs);
-  font-weight: 600;
 }
 
 @media (prefers-reduced-motion: reduce) {
