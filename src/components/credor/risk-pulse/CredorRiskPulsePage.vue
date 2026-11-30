@@ -109,7 +109,7 @@ const month = computed(() => riskPulseMonths[monthIndex.value])
 const previousMonth = computed(() => riskPulseMonths[monthIndex.value + 1])
 const report = computed(() => month.value.report)
 
-// Prototype control: a fixed score per tier (Fair, Good, Excellent) to preview gauge, score, label and copy.
+// Prototype control: a fixed score per tier (Watch, Moderate, Strong) to preview gauge, score, label and copy.
 const simulatedScores = { low: 2.2, mid: 3, high: 4.5 } as const
 const simulated = computed(() => {
   const tier = prototype.modules.scoreTier

@@ -52,7 +52,7 @@ const VERDICTS = [
   'Elevated risk. Several areas need attention before approving.',
   'Moderate risk. Acceptable with standard terms and monitoring.',
   'Healthy profile. Repayment signals are consistent.',
-  'Excellent profile. Strong repayment and trade signals across areas.',
+  'Strong profile. Consistent repayment and trade signals across areas.',
 ]
 
 const MONTHS = ['Nov 2026', 'Oct 2026', 'Sep 2026']
