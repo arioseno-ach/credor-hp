@@ -139,7 +139,7 @@ const particles = Array.from({ length: PARTICLE_COUNT }, (_, index) => {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: var(--primitives-padding-3);
-  padding: var(--primitives-padding-3) var(--primitives-padding-2) var(--primitives-padding-2);
+  padding: var(--primitives-padding-1) var(--primitives-padding-2);
 }
 
 .ci__node {
