@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import RiskConsentIllustration from './RiskConsentIllustration.vue'
 import { bandStrong } from './shared'
 
 const props = withDefaults(
@@ -186,15 +187,6 @@ const reportAreas = [
                 </div>
               </div>
 
-              <div class="demo__collapse" :class="{ 'demo__collapse--open': isLinkSent }">
-                <div class="demo__collapse-inner">
-                  <div class="demo__sent-strip">
-                    <span class="demo__icon demo__icon--shield"></span>
-                    <span class="demo__sent-text">Consent link sent to PT Delta Energi</span>
-                  </div>
-                </div>
-              </div>
-
               <div v-for="item in otherPartners" :key="item.initials" class="demo__row demo__row--muted">
                 <div class="demo__entity">
                   <span class="demo__avatar">{{ item.initials }}</span>
@@ -209,51 +201,54 @@ const reportAreas = [
                 </div>
               </div>
             </div>
+
+            <div class="demo__snackbar" :class="{ 'demo__snackbar--show': isLinkSent }">
+              <span class="demo__snackbar-icon"></span>
+              <div class="demo__snackbar-copy">
+                <span class="demo__snackbar-title">Consent link sent</span>
+                <span class="demo__snackbar-desc">PT Delta Energi can now review and approve access.</span>
+              </div>
+            </div>
           </div>
 
           <!-- Scene 1: Consent-first and private (same cropped browser window) -->
           <div v-else-if="scene === 1" key="partner-consent" class="demo__pane demo__pane--padded">
             <div class="demo__consent-head">
-              <span class="demo__avatar demo__avatar--focal">DE</span>
-              <div class="demo__entity-meta">
-                <span class="demo__consent-title">Share your Company Health?</span>
-                <span class="demo__consent-sub">PT Delta Energi · 04.582.036.1-974.000</span>
+              <span class="demo__consent-title">PT Surya Niaga asks to see your Company Health report</span>
+            </div>
+
+            <div class="demo__transfer-stage">
+              <div class="demo__transfer-scale">
+                <RiskConsentIllustration
+                  owner="PT Delta Energi"
+                  requester="PT Surya Niaga"
+                  :state="consentApproved ? 'approved' : 'request'"
+                />
               </div>
             </div>
 
-            <div class="demo__facts">
-              <div class="demo__fact">
-                <span class="demo__fact-k">Requested by</span>
-                <span class="demo__fact-v">Your company</span>
-              </div>
-              <div class="demo__fact">
-                <span class="demo__fact-k">Access period</span>
-                <span class="demo__fact-v">90 days · Read-only</span>
-              </div>
-            </div>
-
-            <div class="demo__privacy-grid">
-              <div class="demo__privacy-box demo__privacy-box--shared">
-                <span class="demo__privacy-label">Shared</span>
-                <span class="demo__privacy-item">
+            <div class="demo__skel-grid">
+              <div class="demo__skel-col demo__skel-col--see">
+                <span class="demo__skel-heading">They will see</span>
+                <div class="demo__skel-item">
                   <span class="demo__icon demo__icon--check"></span>
-                  1 to 5 score &amp; areas
-                </span>
-                <span class="demo__privacy-item">
+                  <span class="demo__skel-bar demo__skel-bar--w1"></span>
+                </div>
+                <div class="demo__skel-item">
                   <span class="demo__icon demo__icon--check"></span>
-                  PDF report copy
-                </span>
+                  <span class="demo__skel-bar demo__skel-bar--w2"></span>
+                </div>
               </div>
-              <div class="demo__privacy-box demo__privacy-box--private">
-                <span class="demo__privacy-label">Stays private</span>
-                <span class="demo__privacy-item">
+              <div class="demo__skel-col demo__skel-col--private">
+                <span class="demo__skel-heading">Stays private</span>
+                <div class="demo__skel-item">
                   <span class="demo__icon demo__icon--lock"></span>
-                  Invoices &amp; amounts
-                </span>
-                <span class="demo__privacy-item">
+                  <span class="demo__skel-bar demo__skel-bar--w3"></span>
+                </div>
+                <div class="demo__skel-item">
                   <span class="demo__icon demo__icon--lock"></span>
-                  Tax filings (SPT)
-                </span>
+                  <span class="demo__skel-bar demo__skel-bar--w4"></span>
+                </div>
               </div>
             </div>
 
@@ -264,20 +259,26 @@ const reportAreas = [
               <span class="demo__agree-text">I agree to share my report for 90 days</span>
             </div>
 
-            <div class="demo__consent-actions">
-              <span class="demo__cbtn demo__cbtn--ghost">Reject</span>
-              <span
-                class="demo__cbtn demo__cbtn--approve"
-                :class="{ 'demo__cbtn--done': consentApproved }"
-              >
-                <span v-if="consentApproved" class="demo__icon demo__icon--check"></span>
-                {{ consentApproved ? 'Approved' : 'Approve' }}
-              </span>
+            <div class="demo__collapse" :class="{ 'demo__collapse--open': !consentApproved }">
+              <div class="demo__collapse-inner">
+                <div class="demo__consent-actions">
+                  <span class="demo__cbtn demo__cbtn--ghost">Reject</span>
+                  <span
+                    class="demo__cbtn demo__cbtn--approve"
+                    :class="{ 'demo__cbtn--press': consentChecked && !consentApproved }"
+                  >
+                    Approve
+                  </span>
+                </div>
+              </div>
             </div>
 
-            <div class="demo__trust-foot">
-              <span class="demo__icon demo__icon--shield"></span>
-              <span>Verified via DJP PJAP · Revocable anytime</span>
+            <div class="demo__snackbar" :class="{ 'demo__snackbar--show': consentApproved }">
+              <span class="demo__snackbar-icon"></span>
+              <div class="demo__snackbar-copy">
+                <span class="demo__snackbar-title">Access granted</span>
+                <span class="demo__snackbar-desc">PT Surya Niaga can view this report for 90 days.</span>
+              </div>
             </div>
           </div>
 
@@ -507,14 +508,15 @@ const reportAreas = [
 }
 
 .demo__pane {
+  position: relative;
   display: flex;
   flex: 1;
   flex-direction: column;
 }
 
 .demo__pane--padded {
-  gap: var(--primitives-padding-3);
-  padding: var(--primitives-padding-4) var(--primitives-padding-8) var(--primitives-padding-4)
+  gap: var(--primitives-padding-2);
+  padding: var(--primitives-padding-3) var(--primitives-padding-8) var(--primitives-padding-4)
     var(--primitives-padding-4);
 }
 
@@ -744,27 +746,76 @@ const reportAreas = [
   overflow: hidden;
 }
 
-.demo__sent-strip {
+.demo__snackbar {
+  position: absolute;
+  right: var(--primitives-padding-10);
+  bottom: var(--primitives-padding-10);
+  left: var(--primitives-padding-4);
+  z-index: 2;
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--primitives-padding-2);
-  padding: var(--primitives-padding-2) var(--primitives-padding-8) var(--primitives-padding-2)
-    var(--primitives-padding-4);
-  border-bottom: var(--primitives-border-width-default) solid var(--component-table-cell-divider);
-  background: var(--semantic-bg-ach-color-bg-illustration-tint);
-  color: var(--semantic-text-ach-color-text-link);
-  font-size: var(--primitives-font-sizes-2xs);
-  font-weight: 500;
+  padding: var(--primitives-padding-2) var(--primitives-padding-3);
+  border-radius: var(--primitives-border-radius-lg);
+  background: var(--component-snackbar-success-background);
+  box-shadow: var(--semantic-elevation-ach-elevation-3);
+  opacity: 0;
+  transform: translateY(10px) scale(0.98);
+  pointer-events: none;
+  transition:
+    opacity 320ms var(--demo-ease),
+    transform 380ms var(--demo-ease);
 }
 
-.demo__sent-text {
-  color: var(--semantic-text-ach-color-text-default);
+.demo__snackbar--show {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+.demo__snackbar-icon {
+  display: grid;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  place-items: center;
+  border-radius: var(--primitives-border-radius-infinite);
+  background: var(--component-snackbar-success-icon-bg);
+}
+
+.demo__snackbar-icon::before {
+  content: '';
+  width: 11px;
+  height: 11px;
+  background: var(--component-snackbar-icon);
+  mask: url('/icons/ui-actions/check.svg') center / contain no-repeat;
+  -webkit-mask: url('/icons/ui-actions/check.svg') center / contain no-repeat;
+}
+
+.demo__snackbar-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.demo__snackbar-title {
+  color: var(--component-snackbar-title-text);
+  font-size: var(--primitives-font-sizes-xs);
+  font-weight: 600;
+  line-height: var(--primitives-line-heights-xs);
+}
+
+.demo__snackbar-desc {
+  color: var(--component-snackbar-description-text);
+  font-size: var(--primitives-font-sizes-2xs);
+  line-height: var(--primitives-line-heights-2xs);
 }
 
 /* Scene 1: Consent screen inside cropped window */
 .demo__consent-head {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: var(--primitives-padding-2);
 }
 
@@ -776,79 +827,77 @@ const reportAreas = [
   line-height: var(--primitives-line-heights-sm);
 }
 
-.demo__consent-sub {
-  color: var(--semantic-text-ach-color-text-secondary);
-  font-size: var(--primitives-font-sizes-2xs);
-  font-variant-numeric: tabular-nums;
+.demo__transfer-stage {
+  position: relative;
+  height: 104px;
+  overflow: hidden;
+  background: transparent;
 }
 
-.demo__facts {
+.demo__transfer-scale {
+  width: 151%;
+  transform: scale(0.66);
+  transform-origin: top left;
+}
+
+.demo__skel-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--primitives-padding-2);
+  gap: var(--primitives-padding-3);
   padding: var(--primitives-padding-2) var(--primitives-padding-3);
   border: var(--primitives-border-width-default) solid var(--component-card-border);
   border-radius: var(--primitives-border-radius-sm);
   background: var(--semantic-bg-ach-color-bg-canvas);
 }
 
-.demo__fact {
+.demo__skel-col {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 5px;
 }
 
-.demo__fact-k {
-  color: var(--semantic-text-ach-color-text-secondary);
-  font-size: var(--primitives-font-sizes-2xs);
-}
-
-.demo__fact-v {
+.demo__skel-heading {
   color: var(--semantic-text-ach-color-text-default);
   font-size: var(--primitives-font-sizes-2xs);
   font-weight: 600;
+  line-height: var(--primitives-line-heights-2xs);
 }
 
-.demo__privacy-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: var(--primitives-padding-2);
-}
-
-.demo__privacy-box {
+.demo__skel-item {
   display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding: var(--primitives-padding-2) var(--primitives-padding-3);
-  border: var(--primitives-border-width-default) solid var(--component-card-border);
-  border-radius: var(--primitives-border-radius-sm);
-  background: var(--component-card-background);
+  align-items: center;
+  gap: 5px;
 }
 
-.demo__privacy-box--shared .demo__icon {
+.demo__skel-col--see .demo__icon {
   color: var(--component-badge-success-text);
 }
 
-.demo__privacy-box--private .demo__icon {
+.demo__skel-col--private .demo__icon {
   color: var(--semantic-text-ach-color-text-secondary);
 }
 
-.demo__privacy-label {
-  color: var(--semantic-text-ach-color-text-secondary);
-  font-size: var(--primitives-font-sizes-2xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
+.demo__skel-bar {
+  display: block;
+  height: 6px;
+  border-radius: var(--primitives-border-radius-infinite);
+  background: var(--semantic-border-ach-color-border-default);
 }
 
-.demo__privacy-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  color: var(--semantic-text-ach-color-text-default);
-  font-size: var(--primitives-font-sizes-2xs);
-  font-weight: 500;
-  line-height: var(--primitives-line-heights-2xs);
+.demo__skel-bar--w1 {
+  width: 78%;
+}
+
+.demo__skel-bar--w2 {
+  width: 62%;
+}
+
+.demo__skel-bar--w3 {
+  width: 74%;
+}
+
+.demo__skel-bar--w4 {
+  width: 58%;
 }
 
 .demo__agree-row {
@@ -865,8 +914,8 @@ const reportAreas = [
 }
 
 .demo__agree-row--checked {
-  border-color: var(--semantic-border-ach-color-border-illustration);
-  background: var(--semantic-bg-ach-color-bg-illustration-tint);
+  border-color: var(--semantic-border-ach-color-border-strong);
+  background: var(--component-card-background);
 }
 
 .demo__checkbox {
@@ -886,8 +935,8 @@ const reportAreas = [
 }
 
 .demo__checkbox--checked {
-  border-color: var(--semantic-brand-ach-color-brand-default);
-  background: var(--semantic-brand-ach-color-brand-default);
+  border-color: var(--semantic-bg-ach-color-bg-inverse);
+  background: var(--semantic-bg-ach-color-bg-inverse);
   transform: scale(1.04);
 }
 
@@ -907,15 +956,10 @@ const reportAreas = [
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 6px 10px;
+  padding: 5px 10px;
   border-radius: var(--primitives-border-radius-infinite);
   font-size: var(--primitives-font-sizes-xs);
   font-weight: 600;
-  transition:
-    background-color 360ms var(--demo-ease),
-    color 360ms var(--demo-ease),
-    transform 240ms var(--demo-ease);
 }
 
 .demo__cbtn--ghost {
@@ -926,20 +970,30 @@ const reportAreas = [
 .demo__cbtn--approve {
   background: var(--semantic-bg-ach-color-bg-inverse);
   color: var(--semantic-text-ach-color-text-inverse);
+  transition:
+    transform 180ms var(--demo-ease),
+    opacity 180ms var(--demo-ease);
 }
 
-.demo__cbtn--done {
-  background: var(--component-badge-success-background);
-  color: var(--component-badge-success-text);
-  transform: scale(0.97);
+.demo__cbtn--press {
+  animation: demo-approve-click 420ms var(--demo-ease) 1.25s forwards;
 }
 
-.demo__trust-foot {
-  display: flex;
-  align-items: center;
-  gap: var(--primitives-padding-1);
-  color: var(--semantic-text-ach-color-text-secondary);
-  font-size: var(--primitives-font-sizes-2xs);
+@keyframes demo-approve-click {
+  0% {
+    transform: scale(1);
+    opacity: 1;
+  }
+
+  55% {
+    transform: scale(0.94);
+    opacity: 0.85;
+  }
+
+  100% {
+    transform: scale(0.97);
+    opacity: 0.92;
+  }
 }
 
 /* Scene 2: Unlocked report */
