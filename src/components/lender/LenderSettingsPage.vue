@@ -13,7 +13,7 @@ const props = withDefaults(
     section?: LenderSettingsSection
   }>(),
   {
-    section: 'risk-pulse-layers',
+    section: 'risk-pulse',
   },
 )
 
@@ -21,12 +21,7 @@ const { openLenderSettings } = useAppView()
 const { webhookEvents } = useLenderPortal()
 const snackbar = useSnackbar()
 
-const activeSection = computed<LenderSettingsSection>(() => props.section ?? 'risk-pulse-layers')
-const isRiskPulseSection = computed(
-  () =>
-    activeSection.value === 'risk-pulse-layers' ||
-    activeSection.value === 'risk-pulse-datapoints',
-)
+const activeSection = computed<LenderSettingsSection>(() => props.section ?? 'risk-pulse')
 
 const domainToneMap: Record<
   WebhookEventDomain,
@@ -75,36 +70,14 @@ function handleManageWebhook() {
           <div class="lender-settings__nav-group">
             <button
               type="button"
-              class="lender-settings__nav-item lender-settings__nav-item--parent"
-              :data-active="isRiskPulseSection ? 'true' : 'false'"
-              :aria-expanded="true"
-              @click="selectSection('risk-pulse-layers')"
+              class="lender-settings__nav-item"
+              :data-active="activeSection === 'risk-pulse' ? 'true' : 'false'"
+              :aria-current="activeSection === 'risk-pulse' ? 'page' : undefined"
+              @click="selectSection('risk-pulse')"
             >
               <span class="lender-settings__nav-icon lender-settings__nav-icon--score" aria-hidden="true"></span>
               <span class="lender-settings__nav-label">RiskPulse</span>
             </button>
-
-            <div class="lender-settings__subnav" role="group" aria-label="RiskPulse sections">
-              <button
-                type="button"
-                class="lender-settings__subnav-item"
-                :data-active="activeSection === 'risk-pulse-layers' ? 'true' : 'false'"
-                :aria-current="activeSection === 'risk-pulse-layers' ? 'page' : undefined"
-                @click="selectSection('risk-pulse-layers')"
-              >
-                <span>Layer and Category</span>
-              </button>
-
-              <button
-                type="button"
-                class="lender-settings__subnav-item"
-                :data-active="activeSection === 'risk-pulse-datapoints' ? 'true' : 'false'"
-                :aria-current="activeSection === 'risk-pulse-datapoints' ? 'page' : undefined"
-                @click="selectSection('risk-pulse-datapoints')"
-              >
-                <span>Datapoint</span>
-              </button>
-            </div>
           </div>
 
           <div class="lender-settings__nav-group">
@@ -126,11 +99,7 @@ function handleManageWebhook() {
 
       <!-- Main Settings Content Pane -->
       <div class="lender-settings__pane">
-        <LenderRiskPulseSettings
-          v-if="activeSection === 'risk-pulse-layers' || activeSection === 'risk-pulse-datapoints'"
-          :section="activeSection"
-          @navigate="selectSection"
-        />
+        <LenderRiskPulseSettings v-if="activeSection === 'risk-pulse'" />
 
         <div v-else class="lender-settings__integrations">
           <article class="lender-settings__webhook-card" aria-label="Webhook configuration">

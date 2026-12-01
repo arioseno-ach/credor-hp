@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { usePartnerAccess } from '@/composables/usePartnerAccess'
 import { useSegmentedIndicator } from '@/composables/useSegmentedIndicator'
@@ -8,14 +8,28 @@ import { useAppView, type PartnersTab } from '@/composables/useAppView'
 import RiskAccessGranted from './RiskAccessGranted.vue'
 import RiskConsentRequests from './RiskConsentRequests.vue'
 import RiskPartnerLookupDialog from './RiskPartnerLookupDialog.vue'
+import RiskPartnerOnboardingDialog from './RiskPartnerOnboardingDialog.vue'
 import RiskPartnerPortfolio from './RiskPartnerPortfolio.vue'
 import RiskPartnerSummary from './RiskPartnerSummary.vue'
 
 type Tab = PartnersTab
 
 const { view, openRiskPulse } = useAppView()
-const { partners, received } = usePartnerAccess()
+const { partners, received, partnerOnboardingSeen, markPartnerOnboardingSeen } = usePartnerAccess()
 const { show } = useSnackbar()
+
+const sharedCount = computed(() => partners.value.filter((partner) => partner.status === 'unlocked').length)
+const onboardingOpen = ref(false)
+
+onMounted(() => {
+  if (sharedCount.value === 0 && !partnerOnboardingSeen.value) {
+    onboardingOpen.value = true
+  }
+})
+
+watch(onboardingOpen, (isOpen) => {
+  if (!isOpen) markPartnerOnboardingSeen()
+})
 
 // Badges count what needs the user's action; a tab with nothing to do shows none.
 const tabs = computed(() => [
@@ -91,6 +105,17 @@ async function answerRequests() {
   await nextTick()
   document.getElementById('pp-tab-requests')?.focus()
 }
+
+async function handleOnboardingBrowse() {
+  selectTab('portfolio')
+  await nextTick()
+  const firstAction = document.querySelector<HTMLElement>('#pp-panel .ptable__actions button')
+  firstAction?.focus()
+}
+
+function handleOnboardingLookup() {
+  lookupOpen.value = true
+}
 </script>
 
 <template>
@@ -105,21 +130,36 @@ async function answerRequests() {
           <h1 class="pp__title">Partners</h1>
           <p class="pp__subtitle">Lower the risk of your next transaction by knowing your partners' RiskPulse score first.</p>
         </div>
-        <Button
-          variant="outline"
-          color="neutral"
-          size="small"
-          type="button"
-          class="pp__lookup"
-          @click="openLookup"
-        >
-          Request by NPWP
-        </Button>
+        <div class="pp__header-actions">
+          <Button
+            variant="link"
+            size="small"
+            type="button"
+            @click="onboardingOpen = true"
+          >
+            How it works
+          </Button>
+          <Button
+            variant="outline"
+            color="neutral"
+            size="small"
+            type="button"
+            class="pp__lookup"
+            @click="openLookup"
+          >
+            Request by NPWP
+          </Button>
+        </div>
       </div>
     </header>
 
     <section aria-label="Overview">
-      <RiskPartnerSummary :partners="partners" :received="received" @answer="answerRequests" />
+      <RiskPartnerSummary
+        :partners="partners"
+        :received="received"
+        @answer="answerRequests"
+        @onboarding="onboardingOpen = true"
+      />
     </section>
 
     <!-- No card: the tabs sit on the page and each list follows straight under them. -->
@@ -173,6 +213,12 @@ async function answerRequests() {
       :return-focus="lookupButton"
       @found="showPartner"
       @requested="focusRequested"
+    />
+
+    <RiskPartnerOnboardingDialog
+      v-model:open="onboardingOpen"
+      @browse="handleOnboardingBrowse"
+      @lookup="handleOnboardingLookup"
     />
   </div>
 </template>
@@ -237,9 +283,17 @@ async function answerRequests() {
 .pp__title-row {
   display: flex;
   width: 100%;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--primitives-padding-4);
+}
+
+.pp__header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--primitives-padding-3);
 }
 
 .pp__title {

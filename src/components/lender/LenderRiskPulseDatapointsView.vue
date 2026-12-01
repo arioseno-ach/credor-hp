@@ -2,19 +2,10 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Pagination } from '@/components/ui/pagination'
-import { useSnackbar } from '@/composables/useSnackbar'
 import { useLenderRiskPulseConfig } from '@/lib/lender/risk-pulse-config'
 import type { LenderRiskDatapointConfig } from '@/lib/lender/types'
 
-const snackbar = useSnackbar()
-const {
-  profiles,
-  draftProfile,
-  isDraftDirty,
-  markDirty,
-  selectScoringProfile,
-  saveDraftScoringProfile,
-} = useLenderRiskPulseConfig()
+const { draftProfile, markDirty } = useLenderRiskPulseConfig()
 
 const searchQuery = ref('')
 const layerFilter = ref<string>('all')
@@ -26,15 +17,6 @@ const rowsPerPage = ref(15)
 const expandedRowIds = ref<Record<string, boolean>>({})
 const editingWeightId = ref<string | null>(null)
 
-watch(layerFilter, () => {
-  categoryFilter.value = 'all'
-  currentPage.value = 1
-})
-
-watch([searchQuery, categoryFilter, directionFilter, statusFilter], () => {
-  currentPage.value = 1
-})
-
 const layerOptions = computed(() => draftProfile.value.layers.map((l) => l.name))
 
 const categoryOptions = computed(() => {
@@ -43,6 +25,55 @@ const categoryOptions = computed(() => {
       ? draftProfile.value.categories
       : draftProfile.value.categories.filter((c) => c.layerName === layerFilter.value)
   return [...new Set(cats.map((c) => c.name))].sort((a, b) => a.localeCompare(b))
+})
+
+watch(layerFilter, () => {
+  if (categoryFilter.value !== 'all' && !categoryOptions.value.includes(categoryFilter.value)) {
+    categoryFilter.value = 'all'
+  }
+  currentPage.value = 1
+})
+
+watch([searchQuery, categoryFilter, directionFilter, statusFilter], () => {
+  currentPage.value = 1
+})
+
+watch(
+  () => draftProfile.value.id,
+  () => {
+    editingWeightId.value = null
+  },
+)
+
+const hasActiveFilters = computed(
+  () =>
+    searchQuery.value.trim().length > 0 ||
+    layerFilter.value !== 'all' ||
+    categoryFilter.value !== 'all' ||
+    directionFilter.value !== 'all' ||
+    statusFilter.value !== 'all',
+)
+
+function clearFilters() {
+  searchQuery.value = ''
+  layerFilter.value = 'all'
+  categoryFilter.value = 'all'
+  directionFilter.value = 'all'
+  statusFilter.value = 'all'
+  currentPage.value = 1
+}
+
+function filterBy(layerName: string, categoryName?: string) {
+  searchQuery.value = ''
+  directionFilter.value = 'all'
+  statusFilter.value = 'all'
+  layerFilter.value = layerName
+  categoryFilter.value = categoryName ?? 'all'
+  currentPage.value = 1
+}
+
+defineExpose({
+  filterBy,
 })
 
 const filteredDatapoints = computed<LenderRiskDatapointConfig[]>(() => {
@@ -65,18 +96,6 @@ const paginatedDatapoints = computed(() => {
   const start = (currentPage.value - 1) * rowsPerPage.value
   return filteredDatapoints.value.slice(start, start + rowsPerPage.value)
 })
-
-function onProfileChange(event: Event) {
-  const nextId = (event.target as HTMLSelectElement).value
-  const switched = selectScoringProfile(nextId)
-  if (!switched) return
-  editingWeightId.value = null
-  snackbar.show({
-    variant: 'success',
-    title: 'Profile switched',
-    description: `Active profile: ${switched.name}.`,
-  })
-}
 
 function toggleExpand(id: string) {
   expandedRowIds.value[id] = !expandedRowIds.value[id]
@@ -137,32 +156,22 @@ function layerSharePct(dp: LenderRiskDatapointConfig): number {
   const catShare = cat.weight / catTotal
   return Math.round(catPct * catShare)
 }
-
-function handleSave() {
-  const saved = saveDraftScoringProfile()
-  editingWeightId.value = null
-  snackbar.show({
-    variant: 'success',
-    title: 'Saved',
-    description: `Datapoint criteria saved for ${saved.name}.`,
-  })
-}
 </script>
 
 <template>
   <section class="rp-dp" aria-labelledby="rp-dp-heading">
     <div class="rp-dp__header">
-      <h2 id="rp-dp-heading" class="rp-dp__title">Datapoint</h2>
+      <h3 id="rp-dp-heading" class="rp-dp__title">Datapoint</h3>
 
-      <div v-if="isDraftDirty" class="rp-dp__header-actions">
+      <div v-if="hasActiveFilters" class="rp-dp__header-actions">
         <Button
           type="button"
-          variant="default"
-          color="primary"
+          variant="outline"
+          color="neutral"
           size="small"
-          @click="handleSave"
+          @click="clearFilters"
         >
-          Save changes
+          Clear filters
         </Button>
       </div>
     </div>
@@ -178,20 +187,6 @@ function handleSave() {
           aria-label="Search datapoints"
           class="rp-dp__search-input"
         />
-      </div>
-
-      <div class="rp-dp__select-wrap">
-        <select
-          :value="draftProfile.id"
-          aria-label="Scoring profile"
-          class="rp-dp__select"
-          @change="onProfileChange"
-        >
-          <option v-for="prof in profiles" :key="prof.id" :value="prof.id">
-            {{ prof.name }}
-          </option>
-        </select>
-        <img src="/icons/ui-actions/expand-more.svg" alt="" aria-hidden="true" class="rp-dp__chevron-sm" />
       </div>
 
       <div class="rp-dp__select-wrap">
@@ -461,14 +456,14 @@ function handleSave() {
   margin: 0;
   color: var(--semantic-text-ach-color-text-default);
   font-family: var(--primitives-font-families-display), sans-serif;
-  font-size: var(--primitives-font-sizes-lg);
-  font-weight: 700;
-  line-height: var(--primitives-line-heights-lg);
+  font-size: var(--primitives-font-sizes-md);
+  font-weight: 600;
+  line-height: var(--primitives-line-heights-md);
 }
 
 .rp-dp__filters {
   display: grid;
-  grid-template-columns: minmax(160px, 1.3fr) repeat(5, minmax(110px, 1fr));
+  grid-template-columns: minmax(180px, 1.4fr) repeat(4, minmax(110px, 1fr));
   gap: var(--primitives-padding-2);
 }
 

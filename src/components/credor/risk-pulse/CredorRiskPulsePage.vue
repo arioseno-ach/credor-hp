@@ -31,6 +31,8 @@ import RiskAreaTable from './RiskAreaTable.vue'
 import RiskFactorRow from './RiskFactorRow.vue'
 import RiskGauge from './RiskGauge.vue'
 import RiskIndicatorList from './RiskIndicatorList.vue'
+import RiskPartnerEmptyBanner from './RiskPartnerEmptyBanner.vue'
+import RiskPartnerOnboardingDialog from './RiskPartnerOnboardingDialog.vue'
 import RiskPartnerPortfolio from './RiskPartnerPortfolio.vue'
 import { Avatar } from '@/components/ui/avatar'
 import { formatNpwp, PARTNER_REPORT_URL } from './partner-access'
@@ -48,6 +50,8 @@ const { state: prototype, setRiskPulse } = usePrototypeState()
 const { partners } = usePartnerAccess()
 const PARTNER_PREVIEW = 5
 const partner = computed(() => (props.partnerId ? partners.value.find((item) => item.id === props.partnerId) : undefined))
+const sharedPartnersCount = computed(() => partners.value.filter((item) => item.status === 'unlocked').length)
+const partnerOnboardingOpen = ref(false)
 
 const view = computed(() => {
   if (props.partnerId) return partner.value?.status === 'unlocked' ? 'ready' : 'revoked'
@@ -534,18 +538,41 @@ watch(activeId, async () => {
       </div>
     </section>
 
-    <section v-if="!partnerId" :id="chapters[4].id" class="rp__chapter rp__card" aria-labelledby="rp-partners-title">
-      <div class="rp__partners-head">
-        <h2 id="rp-partners-title" class="rp__h2" tabindex="-1">{{ chapters[4].label }}</h2>
-        <p class="rp__text">
-          Companies you have transacted with. Their Company Health report opens once they agree to share it.
-        </p>
-      </div>
-      <RiskPartnerPortfolio :partners="partners" :limit="PARTNER_PREVIEW" />
-      <Button variant="link" type="button" class="rp__see-all" @click="openPartners()">
-        See all {{ partners.length }} partners
-      </Button>
-    </section>
+    <template v-if="!partnerId">
+      <section
+        v-if="sharedPartnersCount > 0"
+        :id="chapters[4].id"
+        class="rp__chapter rp__card"
+        aria-labelledby="rp-partners-title"
+      >
+        <div class="rp__partners-head">
+          <h2 id="rp-partners-title" class="rp__h2" tabindex="-1">{{ chapters[4].label }}</h2>
+          <p class="rp__text">
+            Companies you have transacted with. Their Company Health report opens once they agree to share it.
+          </p>
+        </div>
+        <RiskPartnerPortfolio :partners="partners" :limit="PARTNER_PREVIEW" />
+        <Button variant="link" type="button" class="rp__see-all" @click="openPartners()">
+          See all {{ partners.length }} partners
+        </Button>
+      </section>
+
+      <RiskPartnerEmptyBanner
+        v-else
+        :id="chapters[4].id"
+        class="rp__chapter-banner"
+        :partners="partners"
+        heading-id="rp-partners-title"
+        @explore="openPartners()"
+        @how-it-works="partnerOnboardingOpen = true"
+      />
+
+      <RiskPartnerOnboardingDialog
+        v-model:open="partnerOnboardingOpen"
+        @browse="openPartners()"
+        @lookup="openPartners()"
+      />
+    </template>
 
     <section v-if="!partnerId" class="rp__chapter rp__closing rp__card" aria-labelledby="rp-next-title">
       <h2 id="rp-next-title" class="rp__h2">Next step</h2>
@@ -941,6 +968,11 @@ watch(activeId, async () => {
 /* Cards sit 24px apart, the same gap as between the two highlight cards (never the cells inside the pair). */
 .rp__chapter.rp__card:not(.rp__cell) {
   margin-top: var(--primitives-padding-6);
+}
+
+.rp__chapter-banner {
+  margin-top: var(--primitives-padding-6);
+  scroll-margin-top: var(--rp-bar-offset);
 }
 
 /*

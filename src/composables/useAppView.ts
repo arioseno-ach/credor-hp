@@ -115,10 +115,7 @@ function parseLenderHash(hash: string): AppView | null {
     if (rawSubpath === 'integrations') {
       return { name: 'lender-settings', section: 'integrations' }
     }
-    if (rawSubpath === 'risk-pulse/datapoints' || rawSubpath === 'datapoints') {
-      return { name: 'lender-settings', section: 'risk-pulse-datapoints' }
-    }
-    return { name: 'lender-settings', section: 'risk-pulse-layers' }
+    return { name: 'lender-settings', section: 'risk-pulse' }
   }
 
   return { name: 'lender-leads', tab: 'unclaimed' }
@@ -348,10 +345,9 @@ export function useAppView() {
     }
   }
 
-  function openLenderSettings(section: LenderSettingsSection = 'risk-pulse-layers') {
+  function openLenderSettings(section: LenderSettingsSection = 'risk-pulse') {
     const hashMap: Record<LenderSettingsSection, string> = {
-      'risk-pulse-layers': '#/lender/settings/risk-pulse',
-      'risk-pulse-datapoints': '#/lender/settings/risk-pulse/datapoints',
+      'risk-pulse': '#/lender/settings/risk-pulse',
       integrations: '#/lender/settings/integrations',
     }
     const wasSettings = view.value.name === 'lender-settings'

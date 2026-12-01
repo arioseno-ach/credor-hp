@@ -1,22 +1,24 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { Button } from '@/components/ui/button'
-import { useSnackbar } from '@/composables/useSnackbar'
 import { useLenderRiskPulseConfig } from '@/lib/lender/risk-pulse-config'
 import type { LenderRiskCategoryConfig, LenderRiskLayerConfig } from '@/lib/lender/types'
 
-const snackbar = useSnackbar()
+const emit = defineEmits<{
+  (e: 'filter-datapoints', payload: { layerName: string; categoryName?: string }): void
+}>()
+
 const {
   draftProfile,
-  isDraftDirty,
+  draftLayerWeightSum,
+  isLayerWeightValid,
   markDirty,
-  saveDraftScoringProfile,
   addDraftCategory,
   removeDraftCategory,
 } = useLenderRiskPulseConfig()
 
 const expandedLayers = ref<Record<string, boolean>>({
-  portfolio: true,
+  portfolio: false,
   'value-chain': false,
   'trade-network': false,
   borrower: false,
@@ -31,6 +33,12 @@ function toggleLayer(layerId: string) {
 
 function categoriesForLayer(layerName: string): LenderRiskCategoryConfig[] {
   return draftProfile.value.categories.filter((cat) => cat.layerName === layerName)
+}
+
+function datapointCountForCategory(layerName: string, categoryName: string): number {
+  return draftProfile.value.datapoints.filter(
+    (dp) => dp.layerName === layerName && dp.categoryName === categoryName,
+  ).length
 }
 
 function formatWeightDisplay(weight: number): string {
@@ -61,21 +69,18 @@ function handleAddCategory(layerName: string) {
 function handleDeleteCategory(cat: LenderRiskCategoryConfig) {
   removeDraftCategory(cat.id)
 }
-
-function handleSave() {
-  const saved = saveDraftScoringProfile()
-  snackbar.show({
-    variant: 'success',
-    title: 'Saved',
-    description: `Layer and category weights saved for ${saved.name}.`,
-  })
-}
 </script>
 
 <template>
   <section class="rp-layers" aria-labelledby="rp-layers-heading">
     <div class="rp-layers__top">
-      <h2 id="rp-layers-heading" class="rp-layers__title">Layer and Category</h2>
+      <h3 id="rp-layers-heading" class="rp-layers__title">Layer and Category</h3>
+      <span
+        class="rp-layers__weight-summary rp-layers__tabular"
+        :data-invalid="!isLayerWeightValid ? 'true' : 'false'"
+      >
+        Total layer weight: {{ draftLayerWeightSum.toFixed(2) }}
+      </span>
     </div>
 
     <div class="rp-layers__table" role="region" aria-label="Layer and Category">
@@ -143,7 +148,17 @@ function handleSave() {
               :key="cat.id"
               class="rp-layers__cat-row"
             >
-              <span class="rp-layers__cat-name">{{ cat.name }}</span>
+              <div class="rp-layers__cat-info">
+                <span class="rp-layers__cat-name">{{ cat.name }}</span>
+                <button
+                  type="button"
+                  class="rp-layers__dp-link rp-layers__tabular"
+                  @click="emit('filter-datapoints', { layerName: layer.name, categoryName: cat.name })"
+                >
+                  {{ datapointCountForCategory(layer.name, cat.name) }}
+                  {{ datapointCountForCategory(layer.name, cat.name) === 1 ? 'datapoint' : 'datapoints' }}
+                </button>
+              </div>
 
               <div class="rp-layers__cat-controls">
                 <input
@@ -190,17 +205,6 @@ function handleSave() {
                 Add category
               </Button>
             </form>
-
-            <Button
-              type="button"
-              variant="default"
-              color="primary"
-              size="small"
-              :disabled="!isDraftDirty"
-              @click="handleSave"
-            >
-              Save
-            </Button>
           </div>
         </div>
       </div>
@@ -232,9 +236,21 @@ function handleSave() {
   margin: 0;
   color: var(--semantic-text-ach-color-text-default);
   font-family: var(--primitives-font-families-display), sans-serif;
-  font-size: var(--primitives-font-sizes-lg);
-  font-weight: 700;
-  line-height: var(--primitives-line-heights-lg);
+  font-size: var(--primitives-font-sizes-md);
+  font-weight: 600;
+  line-height: var(--primitives-line-heights-md);
+}
+
+.rp-layers__weight-summary {
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+  font-weight: 500;
+  line-height: var(--primitives-line-heights-xs);
+}
+
+.rp-layers__weight-summary[data-invalid='true'] {
+  color: var(--semantic-fg-warning-ach-color-fg-warning-muted);
+  font-weight: 600;
 }
 
 .rp-layers__table {
@@ -384,10 +400,40 @@ function handleSave() {
   gap: var(--primitives-padding-3);
 }
 
+.rp-layers__cat-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--primitives-padding-2);
+  min-width: 0;
+}
+
 .rp-layers__cat-name {
   color: var(--semantic-text-ach-color-text-default);
   font-size: var(--primitives-font-sizes-xs);
   line-height: var(--primitives-line-heights-sm);
+}
+
+.rp-layers__dp-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--semantic-text-ach-color-text-link);
+  font-family: inherit;
+  font-size: var(--primitives-font-sizes-xs);
+  font-weight: 500;
+  line-height: var(--primitives-line-heights-xs);
+  cursor: pointer;
+}
+
+.rp-layers__dp-link:hover {
+  text-decoration: underline;
+}
+
+.rp-layers__dp-link:focus-visible {
+  outline: var(--primitives-border-width-2) solid var(--semantic-brand-ach-color-brand-default);
+  outline-offset: 2px;
+  border-radius: var(--primitives-border-radius-xs);
 }
 
 .rp-layers__cat-controls {
