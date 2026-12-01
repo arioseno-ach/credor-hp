@@ -407,19 +407,19 @@ function handleSave() {
           </template>
         </tbody>
       </table>
-
-      <footer class="rp-dp__footer">
-        <Pagination
-          v-model:page="currentPage"
-          :total="filteredDatapoints.length"
-          :items-per-page="rowsPerPage"
-          label="Datapoints pagination"
-        />
-        <span class="rp-dp__total rp-dp__tabular">
-          Total data queried: {{ filteredDatapoints.length }}
-        </span>
-      </footer>
     </div>
+
+    <footer class="rp-dp__footer">
+      <Pagination
+        v-model:page="currentPage"
+        :total="filteredDatapoints.length"
+        :items-per-page="rowsPerPage"
+        label="Datapoints pagination"
+      />
+      <span class="rp-dp__total rp-dp__tabular">
+        Total data queried: {{ filteredDatapoints.length }}
+      </span>
+    </footer>
   </section>
 </template>
 
@@ -429,10 +429,6 @@ function handleSave() {
   flex-direction: column;
   gap: var(--primitives-padding-4);
   min-width: 0;
-  padding: var(--primitives-padding-5);
-  border: var(--primitives-border-width-default) solid var(--component-card-border);
-  border-radius: var(--primitives-border-radius-md);
-  background: var(--component-card-background);
 }
 
 .rp-dp__tabular {

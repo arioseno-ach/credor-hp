@@ -508,10 +508,6 @@ async function copyApplicationNumber(applicationNumber: string) {
   flex-direction: column;
   gap: var(--primitives-padding-4);
   min-width: 0;
-  padding: var(--primitives-padding-5);
-  border: var(--primitives-border-width-default) solid var(--component-card-border);
-  border-radius: var(--primitives-border-radius-md);
-  background: var(--component-card-background);
 }
 
 .lender-loans__toolbar {

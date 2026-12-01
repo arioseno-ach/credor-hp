@@ -18,6 +18,7 @@ import {
 import { useLenderPortal } from '@/lib/lender/useLenderPortal'
 import RiskBandChip from '@/components/credor/risk-pulse/RiskBandChip.vue'
 import RiskBlurredScore from '@/components/credor/risk-pulse/RiskBlurredScore.vue'
+import RiskPulseSummaryCard from '@/components/credor/risk-pulse/RiskPulseSummaryCard.vue'
 import { formatScore } from '@/lib/risk-pulse'
 import LenderOfferSidebar from './LenderOfferSidebar.vue'
 import LenderRiskPulseTab from './LenderRiskPulseTab.vue'
@@ -698,13 +699,13 @@ function handleOpenContract(contractId: string) {
             aria-labelledby="lender-detail-tab-risk-pulse"
             class="lender-detail__panel"
           >
-            <Alert
+            <RiskPulseSummaryCard
               v-if="isUnclaimed"
-              status="neutral"
-              title-text="Lead not yet claimed"
-              description-text="Claim this lead to unlock the full RiskPulse score and breakdown."
-              :has-action="false"
-              :dismissible="false"
+              :unlocked="false"
+              :seed="record.id"
+              caption="Claim this lead to unlock the full RiskPulse score, breakdown, and counterparty report."
+              :aria-label="`RiskPulse score of ${displayCompanyName}`"
+              blurred-label="Risk Pulse score hidden until claimed"
             />
             <LenderRiskPulseTab v-else :lead-id="record.id" />
           </div>
