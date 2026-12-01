@@ -21,6 +21,14 @@ const { open: openCompanyHealthDialog } = useCompanyHealthDialog()
 const { openRiskPulse, openPartners } = useAppView()
 const { partners, shared, slide } = usePartnerPulse()
 
+const marqueePartners = computed(() =>
+  partners.value.map((partner) => ({
+    id: partner.id,
+    initials: partner.initials,
+    name: partner.name,
+  })),
+)
+
 /** Prototype report built from the same Risk Pulse preview as the details page (1–5 scale). */
 const reportUrl = `${import.meta.env.BASE_URL}reports/risk-pulse-report-demo.html`
 
@@ -159,26 +167,62 @@ const segmentColors = computed(() => (isSynced.value ? strongSegmentColors : mut
       </Button>
     </div>
 
-    <!-- Partners as the card's last row, one partner at a time. -->
-    <button type="button" class="risk-card__partners" @click="openPartners()">
-      <span class="risk-card__partners-text">
-        <span class="risk-card__partners-title">
-          Partner scores <span class="risk-card__partners-meta">{{ shared.length }} of {{ partners.length }} shared</span>
+    <!-- Partners as the card's last row: polished empty-state invitation before any partner shares, rotating scores after. -->
+    <button
+      type="button"
+      class="risk-card__partners"
+      :class="{ 'risk-card__partners--empty': shared.length === 0 }"
+      @click="openPartners()"
+    >
+      <template v-if="shared.length > 0">
+        <span class="risk-card__partners-text">
+          <span class="risk-card__partners-title">
+            Partner scores
+            <span class="risk-card__partners-meta">{{ shared.length }} of {{ partners.length }} shared</span>
+          </span>
+          <span class="risk-card__partners-slot" aria-hidden="true">
+            <Transition name="risk-slide" mode="out-in">
+              <span v-if="slide" :key="slide.id" class="risk-card__slide">
+                <span class="risk-card__avatar">{{ slide.initials }}</span>
+                <template v-if="slide.status === 'unlocked'">
+                  <RiskBandChip :score="slide.score" />
+                  <span class="risk-card__partner-score">{{ slide.score.toFixed(1) }}</span>
+                </template>
+                <RiskBlurredScore v-else :seed="slide.npwp" />
+              </span>
+            </Transition>
+          </span>
         </span>
-        <span class="risk-card__partners-slot" aria-hidden="true">
-          <Transition name="risk-slide" mode="out-in">
-            <span v-if="slide" :key="slide.id" class="risk-card__slide">
-              <span class="risk-card__avatar">{{ slide.initials }}</span>
-              <template v-if="slide.status === 'unlocked'">
-                <RiskBandChip :score="slide.score" />
-                <span class="risk-card__partner-score">{{ slide.score.toFixed(1) }}</span>
-              </template>
-              <RiskBlurredScore v-else :seed="slide.npwp" />
+        <span class="risk-card__chevron" aria-hidden="true"></span>
+      </template>
+
+      <span v-else class="risk-card__empty-wrap">
+        <span class="risk-card__empty-head">
+          <span class="risk-card__partners-title">
+            Lower risk on your next transaction
+          </span>
+          <span class="risk-card__chevron" aria-hidden="true"></span>
+        </span>
+
+        <span class="risk-card__empty-sub">
+          Ask any of your {{ partners.length }} transacted partners to share their Company Health report.
+        </span>
+
+        <span class="risk-card__marquee" aria-hidden="true">
+          <span class="risk-card__marquee-track">
+            <span v-for="copy in 2" :key="copy" class="risk-card__marquee-group">
+              <span
+                v-for="partner in marqueePartners"
+                :key="`${copy}-${partner.id}`"
+                class="risk-card__partner-pill"
+              >
+                <span class="risk-card__pill-avatar">{{ partner.initials }}</span>
+                <span class="risk-card__pill-name">{{ partner.name }}</span>
+              </span>
             </span>
-          </Transition>
+          </span>
         </span>
       </span>
-      <span class="risk-card__chevron" aria-hidden="true"></span>
     </button>
   </section>
 </template>
@@ -187,10 +231,13 @@ const segmentColors = computed(() => (isSynced.value ? strongSegmentColors : mut
 .risk-card {
   display: flex;
   box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
   flex-direction: column;
   align-items: center;
   gap: var(--primitives-padding-3);
   padding: var(--primitives-padding-4);
+  overflow: hidden;
   border: var(--primitives-border-width-default) solid var(--component-card-border);
   border-radius: var(--primitives-border-radius-lg);
   background: var(--component-card-background);
@@ -466,11 +513,15 @@ const segmentColors = computed(() => (isSynced.value ? strongSegmentColors : mut
 /* Partner row: tinted so it reads as an invitation. Flush under the actions row once synced; spaced below the copy or CTA before that. */
 .risk-card__partners {
   display: flex;
+  box-sizing: border-box;
   width: calc(100% + var(--primitives-padding-4) + var(--primitives-padding-4));
+  min-width: 0;
+  max-width: calc(100% + var(--primitives-padding-4) + var(--primitives-padding-4));
   align-items: center;
   gap: var(--primitives-padding-2);
   margin: var(--primitives-padding-1) calc(-1 * var(--primitives-padding-4)) 0;
   padding: var(--primitives-padding-3) var(--primitives-padding-4);
+  overflow: hidden;
   border: 0;
   border-top: var(--primitives-border-width-default) solid var(--component-card-border);
   border-radius: 0 0 var(--primitives-border-radius-lg) var(--primitives-border-radius-lg);
@@ -539,6 +590,122 @@ const segmentColors = computed(() => (isSynced.value ? strongSegmentColors : mut
   font-weight: 600;
 }
 
+.risk-card__partners--empty {
+  background:
+    radial-gradient(
+      ellipse 85% 130% at 92% 95%,
+      var(--semantic-bg-info-ach-color-bg-info-surface) 0%,
+      transparent 75%
+    ),
+    var(--component-card-background);
+}
+
+.risk-card__partners--empty:hover {
+  background:
+    radial-gradient(
+      ellipse 95% 145% at 92% 95%,
+      var(--semantic-bg-info-ach-color-bg-info-surface) 0%,
+      transparent 82%
+    ),
+    var(--component-card-background);
+}
+
+.risk-card__empty-wrap {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--primitives-padding-2);
+}
+
+.risk-card__empty-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--primitives-padding-2);
+}
+
+.risk-card__empty-sub {
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+  line-height: var(--primitives-line-heights-xs);
+}
+
+.risk-card__marquee {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 24px;
+  min-width: 0;
+  overflow: hidden;
+  mask-image: linear-gradient(to right, transparent, currentColor 14px, currentColor calc(100% - 14px), transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, currentColor 14px, currentColor calc(100% - 14px), transparent);
+}
+
+.risk-card__marquee-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  height: 100%;
+  align-items: center;
+  width: max-content;
+  will-change: transform;
+  animation: risk-card-marquee-ltr 85s linear infinite;
+}
+
+.risk-card__partners--empty:hover .risk-card__marquee-track {
+  animation-play-state: paused;
+}
+
+.risk-card__marquee-group {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--primitives-padding-1);
+  padding-right: var(--primitives-padding-1);
+}
+
+.risk-card__partner-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--primitives-padding-1);
+  padding: 2px var(--primitives-padding-2) 2px 3px;
+  border: var(--primitives-border-width-default) solid var(--component-card-border);
+  border-radius: var(--primitives-border-radius-infinite);
+  background: var(--component-card-background);
+  color: var(--semantic-text-ach-color-text-default);
+  font-size: var(--primitives-font-sizes-2xs);
+  line-height: var(--primitives-line-heights-2xs);
+  white-space: nowrap;
+}
+
+.risk-card__pill-avatar {
+  display: grid;
+  width: 16px;
+  height: 16px;
+  flex: 0 0 16px;
+  place-items: center;
+  border-radius: var(--primitives-border-radius-infinite);
+  background: var(--semantic-bg-ach-color-bg-surface-secondary);
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-2xs);
+  font-weight: 600;
+}
+
+.risk-card__pill-name {
+  font-weight: 500;
+}
+
+@keyframes risk-card-marquee-ltr {
+  from {
+    transform: translate3d(-50%, 0, 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 .risk-card__partner-score {
   font-family: var(--primitives-font-families-display), sans-serif;
   font-size: var(--primitives-font-sizes-sm);
@@ -583,6 +750,11 @@ const segmentColors = computed(() => (isSynced.value ? strongSegmentColors : mut
   .risk-slide-enter-active,
   .risk-slide-leave-active {
     transition: none;
+  }
+
+  .risk-card__marquee-track {
+    animation: none;
+    transform: none;
   }
 }
 

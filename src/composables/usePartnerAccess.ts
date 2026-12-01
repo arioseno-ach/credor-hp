@@ -66,12 +66,37 @@ function companyInitials(name: string): string {
   )
 }
 
+export type PartnerSeedMode = 'empty' | 'populated'
+
+function lockedPartnerScores(): PartnerScore[] {
+  return initialPartnerScores().map(({ requestedOn: _r, accessUntil: _a, consentCode: _c, sentEmails: _s, ...partner }) => ({
+    ...partner,
+    status: 'locked',
+  }))
+}
+
 // Module-level, like useSnackbar: the Risk Pulse chapter and the Partners page share one prototype state.
-const partners = ref(initialPartnerScores())
+// Default starts at 0 shared (all locked) to reflect the real first-time user experience.
+const partnerSeedMode = ref<PartnerSeedMode>('empty')
+const partners = ref<PartnerScore[]>(lockedPartnerScores())
 const received = ref(initialReceived())
+const partnerOnboardingSeen = ref(false)
 
 export function usePartnerAccess() {
   const { show } = useSnackbar()
+
+  function setPartnerSeedMode(mode: PartnerSeedMode) {
+    partnerSeedMode.value = mode
+    partners.value = mode === 'populated' ? initialPartnerScores() : lockedPartnerScores()
+    received.value = initialReceived()
+    if (mode === 'empty') {
+      partnerOnboardingSeen.value = false
+    }
+  }
+
+  function markPartnerOnboardingSeen() {
+    partnerOnboardingSeen.value = true
+  }
 
   function update(id: string, event: PartnerAccessEvent | null, patch: Partial<PartnerScore> = {}) {
     const partner = partners.value.find((item) => item.id === id)
@@ -253,6 +278,10 @@ export function usePartnerAccess() {
   return {
     partners,
     received,
+    partnerSeedMode,
+    partnerOnboardingSeen,
+    setPartnerSeedMode,
+    markPartnerOnboardingSeen,
     activateLinkRequest,
     copyConsentLink,
     sendRequestEmails,

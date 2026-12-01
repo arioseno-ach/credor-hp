@@ -222,8 +222,7 @@ export interface LenderRiskArea {
 }
 
 export type LenderSettingsSection =
-  | 'risk-pulse-layers'
-  | 'risk-pulse-datapoints'
+  | 'risk-pulse'
   | 'integrations'
 
 export type RiskCriteriaDirection =

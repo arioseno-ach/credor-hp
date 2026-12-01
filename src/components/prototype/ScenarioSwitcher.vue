@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { prototypeScenarios } from '@/lib/prototype/scenarios'
 import { usePrototypeState } from '@/lib/prototype/usePrototypeState'
+import { usePartnerAccess } from '@/composables/usePartnerAccess'
 import { useAppView } from '@/composables/useAppView'
 import type { PrototypeStage, RiskPulseView } from '@/lib/prototype/types'
 
@@ -16,6 +17,7 @@ const {
   setScoreTier,
   togglePrefilledDocuments,
 } = usePrototypeState()
+const { partnerSeedMode, setPartnerSeedMode } = usePartnerAccess()
 
 const collapsed = ref(false)
 const { view } = useAppView()
@@ -165,6 +167,14 @@ const activeStageLabel = computed(
             @change="toggleModule('summaryDown')"
           />
           <span>Summary LLM gagal</span>
+        </label>
+        <label class="scenario-bar__toggle">
+          <input
+            type="checkbox"
+            :checked="partnerSeedMode === 'populated'"
+            @change="setPartnerSeedMode(partnerSeedMode === 'populated' ? 'empty' : 'populated')"
+          />
+          <span>Partner sudah share (5)</span>
         </label>
       </div>
 

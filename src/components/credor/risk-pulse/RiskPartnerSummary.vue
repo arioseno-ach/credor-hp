@@ -2,11 +2,11 @@
 import { computed } from 'vue'
 import { riskBands, scoreBandIndex } from '@/lib/risk-pulse'
 import { bandStrong } from './shared'
-import type { PartnerScore, ReceivedRequest } from './partner-access'
+import { ACCESS_DAYS, type PartnerScore, type ReceivedRequest } from './partner-access'
 
 const props = defineProps<{ partners: PartnerScore[]; received: ReceivedRequest[] }>()
 
-const emits = defineEmits<{ answer: [] }>()
+const emits = defineEmits<{ answer: []; onboarding: [] }>()
 
 const unlocked = computed(() => props.partners.filter((partner) => partner.status === 'unlocked'))
 const awaiting = computed(() => props.partners.filter((partner) => partner.status === 'pending').length)
@@ -52,27 +52,41 @@ const insights = computed(() => [
         <h2 id="summary-health-title" class="summary__label">Portfolio health</h2>
         <span class="summary__meta">{{ partners.length }} companies</span>
       </header>
-      <div class="summary__health">
-        <div
-          class="summary__ring"
-          :style="{ background: ring }"
-          role="img"
-          :aria-label="`${unlocked.length} of ${partners.length} partners share their score`"
-        >
-          <span class="summary__ring-value">{{ unlocked.length }}</span>
-          <span class="summary__ring-label">Shared</span>
+      <template v-if="unlocked.length > 0">
+        <div class="summary__health">
+          <div
+            class="summary__ring"
+            :style="{ background: ring }"
+            role="img"
+            :aria-label="`${unlocked.length} of ${partners.length} partners share their score`"
+          >
+            <span class="summary__ring-value">{{ unlocked.length }}</span>
+            <span class="summary__ring-label">Shared</span>
+          </div>
+          <ul class="summary__legend">
+            <li v-for="band in bands" :key="band.label" :style="{ '--band-bg': band.color }">
+              <span class="summary__dot" aria-hidden="true"></span>
+              <span class="summary__band">{{ band.label }}</span>
+              <span class="summary__count">{{ band.count }}</span>
+            </li>
+          </ul>
         </div>
-        <ul class="summary__legend">
-          <li v-for="band in bands" :key="band.label" :style="{ '--band-bg': band.color }">
-            <span class="summary__dot" aria-hidden="true"></span>
-            <span class="summary__band">{{ band.label }}</span>
-            <span class="summary__count">{{ band.count }}</span>
-          </li>
-        </ul>
+        <p class="summary__meta">
+          Bands of the {{ unlocked.length }} shared scores. Locked partners are not counted.
+        </p>
+      </template>
+
+      <div v-else class="summary__empty">
+        <p class="summary__empty-title">No partner scores shared yet</p>
+        <ol class="summary__steps">
+          <li>Select a partner below or request by NPWP</li>
+          <li>Send a secure consent link by email or chat</li>
+          <li>View their Company Health report for {{ ACCESS_DAYS }} days</li>
+        </ol>
+        <button type="button" class="summary__guide-link" @click="emits('onboarding')">
+          How partner scores work
+        </button>
       </div>
-      <p class="summary__meta">
-        {{ unlocked.length ? `Bands of the ${unlocked.length} shared scores. Locked partners are not counted.` : 'Request a score to see how your partners compare.' }}
-      </p>
     </section>
 
     <section class="summary__card" aria-labelledby="summary-consent-title">
@@ -268,9 +282,53 @@ const insights = computed(() => [
   text-underline-offset: var(--primitives-padding-1);
 }
 
-.summary__link:focus-visible {
+.summary__link:focus-visible,
+.summary__guide-link:focus-visible {
   outline: var(--primitives-border-width-2) solid var(--semantic-text-ach-color-text-link);
   outline-offset: var(--primitives-border-width-2);
+}
+
+.summary__empty {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--primitives-padding-2);
+}
+
+.summary__empty-title {
+  margin: 0;
+  color: var(--semantic-text-ach-color-text-default);
+  font-size: var(--primitives-font-sizes-sm);
+  font-weight: 600;
+  line-height: var(--primitives-line-heights-sm);
+}
+
+.summary__steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--primitives-padding-1);
+  margin: 0;
+  padding-left: var(--primitives-padding-4);
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+  line-height: var(--primitives-line-heights-sm);
+}
+
+.summary__guide-link {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  border-radius: var(--primitives-border-radius-xs);
+  background: none;
+  color: var(--semantic-text-ach-color-text-link);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--primitives-font-sizes-xs);
+  font-weight: 500;
+  line-height: var(--primitives-line-heights-xs);
+  text-decoration: underline;
+  text-underline-offset: var(--primitives-padding-1);
 }
 
 @container app-workspace (max-width: 720px) {

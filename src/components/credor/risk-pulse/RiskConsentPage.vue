@@ -11,6 +11,7 @@ import { useAppView } from '@/composables/useAppView'
 import { usePartnerAccess } from '@/composables/usePartnerAccess'
 import { useSnackbar } from '@/composables/useSnackbar'
 import DjpLinkHeader from './DjpLinkHeader.vue'
+import RiskConsentDemoStage from './RiskConsentDemoStage.vue'
 import RiskConsentIllustration from './RiskConsentIllustration.vue'
 import RiskTrustCard from './RiskTrustCard.vue'
 import { ACCESS_DAYS, accessUntil, formatNpwp, normalizeNpwpPair, npwpDigits } from './partner-access'
@@ -50,13 +51,31 @@ const context = computed(() => {
     requesterNpwp: verifiedCompany.npwp,
     consentCode: item.consentCode ?? 'Issued when shared',
     accessUntil: item.accessUntil,
-    initialStep: (item.status === 'unlocked' ? 'approved' : item.status === 'declined' ? 'rejected' : 'form') as Step,
+    initialStep: (item.status === 'unlocked' ? 'approved' : item.status === 'declined' ? 'rejected' : 'intro') as Step,
   }
 })
 
-type Step = 'form' | 'approved' | 'rejected'
+type Step = 'intro' | 'form' | 'approved' | 'rejected'
 type VerifyView = 'approve' | 'djp-signin' | 'djp-code' | 'djp-progress'
 type DjpSyncStatus = 'idle' | 'syncing' | 'connected'
+
+const INTRO_POINTS = [
+  {
+    icon: '/icons/business-payments/credit-score.svg',
+    title: 'A 1 to 5 Company Health summary',
+    body: 'Calculated by Achilles, an official DJP-authorized PJAP, to help business partners evaluate trade reliability.',
+  },
+  {
+    icon: '/icons/privacy-security/security.svg',
+    title: 'Summary score only, never raw data',
+    body: 'If you approve, only your score and indicator summary are shared. Raw invoices, transactions, and tax filings stay private.',
+  },
+  {
+    icon: '/icons/common-actions/lock-clock.svg',
+    title: `Temporary access for ${ACCESS_DAYS} days`,
+    body: 'Nothing is shared unless you approve, and you can revoke access at any time in Achilles.',
+  },
+] as const
 
 const DJP_PHASES: VerifyView[] = ['djp-signin', 'djp-code', 'djp-progress']
 const DJP_SYNC_STEPS = [
@@ -72,6 +91,8 @@ const OTP_LENGTH = 5
 const OTP_SLOTS = Array.from({ length: OTP_LENGTH }, (_, i) => i)
 
 const step = ref<Step>(context.value?.initialStep ?? 'form')
+const introScene = ref(0)
+const INTRO_SCENE_MS = 6500
 
 const authKey = ref('')
 const keyVisible = ref(false)
@@ -139,6 +160,13 @@ const verifyDialogStyle: StyleValue = {
 }
 
 const heading = ref<HTMLElement | null>(null)
+
+async function goToStep(next: 'intro' | 'form') {
+  step.value = next
+  await nextTick()
+  heading.value?.focus({ preventScroll: true })
+  window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+}
 
 function clearDjpTimers(keepSync = false) {
   window.clearTimeout(djpRequestTimer)
@@ -394,7 +422,7 @@ onMounted(() => heading.value?.focus({ preventScroll: true }))
       </button>
     </header>
 
-    <main class="cp__main">
+    <main class="cp__main" :class="{ 'cp__main--intro': step === 'intro' && !!context }">
       <div v-if="!context" class="cp__card">
         <h1 ref="heading" class="cp__title" tabindex="-1">This link is not valid</h1>
         <p class="cp__text">
@@ -426,8 +454,94 @@ onMounted(() => heading.value?.focus({ preventScroll: true }))
         </Button>
       </div>
 
+      <template v-else-if="step === 'intro'">
+        <section class="cp__card cp__card--intro" aria-labelledby="consent-intro-title">
+          <div class="cp__intro-grid">
+            <div class="cp__intro-left">
+              <img
+                src="/logo/logo-riskpulse.svg"
+                alt="Credor RiskPulse"
+                class="cp__intro-logo"
+              />
+
+              <h1 id="consent-intro-title" ref="heading" class="cp__title cp__intro-title" tabindex="-1">
+                {{ context.requesterName }} invited you to share your RiskPulse score
+              </h1>
+
+              <p class="cp__reassure-bar" role="note">
+                <span class="cp__reassure-icon" aria-hidden="true"></span>
+                <span>
+                  Opening this link does not share any data. You can review the full request and decide on the next step.
+                </span>
+              </p>
+
+              <ul
+                class="cp__explainer-list"
+                aria-label="What is Credor RiskPulse"
+                :style="{ '--cp-scene-duration': `${INTRO_SCENE_MS}ms` }"
+              >
+                <li v-for="(point, idx) in INTRO_POINTS" :key="point.title">
+                  <button
+                    type="button"
+                    class="cp__explainer-btn"
+                    :class="{ 'cp__explainer-btn--active': introScene === idx }"
+                    :aria-pressed="introScene === idx"
+                    @click="introScene = idx"
+                  >
+                    <span class="cp__explainer-rail" aria-hidden="true">
+                      <span
+                        v-if="introScene === idx"
+                        :key="`fill-${introScene}`"
+                        class="cp__explainer-rail-fill"
+                      ></span>
+                    </span>
+                    <span
+                      class="cp__explainer-icon"
+                      :style="{ '--cp-icon': `url('${point.icon}')` }"
+                      aria-hidden="true"
+                    ></span>
+                    <span class="cp__explainer-copy">
+                      <span class="cp__explainer-title">{{ point.title }}</span>
+                      <span class="cp__explainer-body">{{ point.body }}</span>
+                    </span>
+                  </button>
+                </li>
+              </ul>
+
+              <footer class="cp__actions cp__actions--intro">
+                <Button type="button" @click="goToStep('form')">
+                  Review request
+                  <template #trailingIcon>
+                    <span class="cp__cta-arrow" aria-hidden="true"></span>
+                  </template>
+                </Button>
+              </footer>
+            </div>
+
+            <div class="cp__intro-right">
+              <RiskConsentDemoStage
+                v-model:scene="introScene"
+                :owner-name="context.ownerName"
+                :requester-name="context.requesterName"
+                :active="step === 'intro'"
+                :duration-ms="INTRO_SCENE_MS"
+              />
+            </div>
+          </div>
+        </section>
+
+        <RiskTrustCard />
+      </template>
+
       <template v-else>
         <section class="cp__card" aria-labelledby="consent-title">
+          <div v-if="!received" class="cp__step-header">
+            <button type="button" class="cp__back" @click="goToStep('intro')">
+              <span class="cp__back-icon" aria-hidden="true"></span>
+              What is RiskPulse?
+            </button>
+          </div>
+
           <RiskConsentIllustration :owner="context.ownerName" :requester="context.requesterName" />
           <h1 id="consent-title" ref="heading" class="cp__title" tabindex="-1">
             {{ context.requesterName }} asks to see your Company Health report
@@ -988,6 +1102,10 @@ onMounted(() => heading.value?.focus({ preventScroll: true }))
   padding: var(--primitives-padding-8) var(--primitives-padding-4) var(--primitives-padding-20);
 }
 
+.cp__main--intro {
+  max-width: 920px;
+}
+
 .cp__card {
   display: flex;
   flex-direction: column;
@@ -995,6 +1113,12 @@ onMounted(() => heading.value?.focus({ preventScroll: true }))
   padding: var(--primitives-padding-6);
   border-radius: var(--primitives-border-radius-lg);
   background: var(--component-card-background);
+}
+
+.cp__card--intro {
+  padding: 0;
+  overflow: hidden;
+  border: var(--primitives-border-width-default) solid var(--component-card-border);
 }
 
 .cp__card--result {
@@ -1585,6 +1709,210 @@ onMounted(() => heading.value?.focus({ preventScroll: true }))
   flex: 1;
 }
 
+.cp__actions--intro {
+  justify-content: flex-start;
+  padding-top: var(--primitives-padding-2);
+}
+
+.cp__intro-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) 380px;
+  align-items: stretch;
+}
+
+.cp__intro-left {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--primitives-padding-3);
+  padding: var(--primitives-padding-7);
+}
+
+.cp__intro-logo {
+  display: block;
+  width: auto;
+  height: 22px;
+  margin-top: var(--primitives-padding-1);
+}
+
+.cp__intro-title {
+  font-size: var(--primitives-font-sizes-lg);
+  line-height: var(--primitives-line-heights-lg);
+}
+
+.cp__intro-right {
+  position: relative;
+  display: flex;
+  min-height: 460px;
+  overflow: hidden;
+  border-left: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-illustration);
+}
+
+.cp__cta-arrow {
+  width: var(--component-button-size-default-icon-size);
+  height: var(--component-button-size-default-icon-size);
+  background: currentColor;
+  mask: url('/icons/ui-actions/arrow-forward.svg') center / contain no-repeat;
+  -webkit-mask: url('/icons/ui-actions/arrow-forward.svg') center / contain no-repeat;
+}
+
+.cp__step-header {
+  display: flex;
+  align-items: center;
+}
+
+.cp__reassure-bar {
+  display: flex;
+  width: 100%;
+  box-sizing: border-box;
+  align-items: flex-start;
+  gap: var(--primitives-padding-2);
+  margin: 0;
+  padding: var(--primitives-padding-3) var(--primitives-padding-4);
+  border: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-illustration);
+  border-radius: var(--primitives-border-radius-md);
+  background: var(--semantic-bg-ach-color-bg-illustration-tint);
+  color: var(--semantic-text-ach-color-text-default);
+  font-size: var(--primitives-font-sizes-xs);
+  line-height: var(--primitives-line-heights-sm);
+}
+
+.cp__reassure-icon {
+  width: var(--primitives-padding-4);
+  height: var(--primitives-padding-4);
+  flex: 0 0 var(--primitives-padding-4);
+  margin-top: 2px;
+  background: var(--semantic-text-ach-color-text-link);
+  mask: url('/icons/privacy-security/security.svg') center / contain no-repeat;
+  -webkit-mask: url('/icons/privacy-security/security.svg') center / contain no-repeat;
+}
+
+.cp__explainer-list {
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  gap: var(--primitives-padding-2);
+  margin: var(--primitives-padding-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cp__explainer-btn {
+  position: relative;
+  display: flex;
+  width: 100%;
+  align-items: stretch;
+  gap: var(--primitives-padding-3);
+  padding: var(--primitives-padding-2) 0 var(--primitives-padding-2) var(--primitives-padding-3);
+  border: 0;
+  border-radius: var(--primitives-border-radius-xs);
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  opacity: 0.62;
+  transition: opacity var(--semantic-motion-duration-base) ease;
+}
+
+.cp__explainer-btn:hover {
+  opacity: 0.88;
+}
+
+.cp__explainer-btn--active {
+  opacity: 1;
+}
+
+.cp__explainer-btn:focus-visible {
+  outline: var(--primitives-border-width-2) solid var(--semantic-brand-ach-color-brand-default);
+  outline-offset: 2px;
+}
+
+.cp__explainer-rail {
+  position: absolute;
+  top: var(--primitives-padding-2);
+  bottom: var(--primitives-padding-2);
+  left: 0;
+  width: 2px;
+  overflow: hidden;
+  border-radius: var(--primitives-border-radius-infinite);
+  background: var(--component-progress-bar-track);
+}
+
+.cp__explainer-rail-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: var(--primitives-border-radius-infinite);
+  background: var(--component-progress-bar-fill);
+  transform-origin: top center;
+  animation: cp-rail-fill var(--cp-scene-duration, 6500ms) linear forwards;
+}
+
+@keyframes cp-rail-fill {
+  from {
+    transform: scaleY(0);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.cp__explainer-icon {
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin-top: 2px;
+  background: var(--semantic-icon-ach-color-icon-subtle);
+  mask-image: var(--cp-icon);
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+  -webkit-mask-image: var(--cp-icon);
+  -webkit-mask-position: center;
+  -webkit-mask-repeat: no-repeat;
+  -webkit-mask-size: contain;
+  transition: background-color var(--semantic-motion-duration-base) ease;
+}
+
+.cp__explainer-btn--active .cp__explainer-icon {
+  background: var(--semantic-text-ach-color-text-link);
+}
+
+.cp__explainer-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cp__explainer-title {
+  color: var(--semantic-text-ach-color-text-default);
+  font-size: var(--primitives-font-sizes-xs);
+  font-weight: 600;
+  line-height: var(--primitives-line-heights-xs);
+}
+
+.cp__explainer-body {
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+  line-height: var(--primitives-line-heights-sm);
+}
+
+@media (max-width: 860px) {
+  .cp__intro-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .cp__intro-right {
+    display: none;
+  }
+
+  .cp__intro-left {
+    padding: var(--primitives-padding-6);
+  }
+}
+
 .cp__demo {
   position: fixed;
   right: var(--primitives-padding-4);
@@ -1627,9 +1955,15 @@ onMounted(() => heading.value?.focus({ preventScroll: true }))
   }
 
   .cp-djp__step-bar,
+  .cp__explainer-btn,
   .cp-slide-enter-active,
   .cp-slide-leave-active {
     transition: none;
+  }
+
+  .cp__explainer-rail-fill {
+    animation: none;
+    transform: scaleY(1);
   }
 }
 
