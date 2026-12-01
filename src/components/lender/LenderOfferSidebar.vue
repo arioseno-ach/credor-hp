@@ -17,7 +17,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import RiskBandChip from '@/components/credor/risk-pulse/RiskBandChip.vue'
+import RiskIconAction from '@/components/credor/risk-pulse/RiskIconAction.vue'
+import RiskPulseSummaryCard from '@/components/credor/risk-pulse/RiskPulseSummaryCard.vue'
+import { PARTNER_REPORT_URL } from '@/components/credor/risk-pulse/partner-access'
 import { formatScore } from '@/lib/risk-pulse'
 import { useSnackbar } from '@/composables/useSnackbar'
 import {
@@ -355,28 +357,29 @@ function confirmRejectLead() {
         />
 
         <!-- Risk Pulse Snapshot -->
-        <div v-if="riskSnapshot" class="offer-risk">
-          <div class="offer-risk__top">
-            <span class="offer-risk__title">Risk Pulse</span>
-            <RiskBandChip :score="riskSnapshot.score" />
-            <span class="offer-tabular offer-risk__score">{{ formatScore(riskSnapshot.score) }}</span>
-            <span
-              class="offer-tabular offer-risk__delta"
-              :class="{ 'offer-text-error': riskSnapshot.deltaVsPrev < 0 }"
-            >{{ signedDelta(riskSnapshot.deltaVsPrev) }}</span>
-          </div>
-          <p v-if="riskSnapshot.strengths[0]" class="offer-risk__line">
-            <span class="offer-risk__label">Top strength</span>
-            {{ riskSnapshot.strengths[0].label }}
-          </p>
-          <p v-if="riskSnapshot.watchOuts[0]" class="offer-risk__line">
-            <span class="offer-risk__label">Top watch-out</span>
-            {{ riskSnapshot.watchOuts[0].label }}
-          </p>
-          <Button type="button" variant="link" color="primary" @click="emit('openRiskPulse')">
-            View full RiskPulse
-          </Button>
-        </div>
+        <RiskPulseSummaryCard
+          v-if="riskSnapshot"
+          :unlocked="true"
+          :score="riskSnapshot.score"
+          :seed="lead.id"
+          :note="`${signedDelta(riskSnapshot.deltaVsPrev)} vs previous month`"
+          :aria-label="`RiskPulse score of ${lead.companyName}`"
+        >
+          <template #actions>
+            <RiskIconAction
+              icon="/icons/common-actions/visibility.svg"
+              label="View report"
+              :aria-label="`View full RiskPulse of ${lead.companyName}`"
+              @click="emit('openRiskPulse')"
+            />
+            <RiskIconAction
+              icon="/icons/ui-actions/file-download.svg"
+              label="Download PDF"
+              :aria-label="`Download PDF report of ${lead.companyName}`"
+              :href="PARTNER_REPORT_URL"
+            />
+          </template>
+        </RiskPulseSummaryCard>
 
         <!-- Pefindo Check -->
         <div class="offer-pefindo">

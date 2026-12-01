@@ -215,10 +215,6 @@ function handleSave() {
   flex-direction: column;
   gap: var(--primitives-padding-4);
   min-width: 0;
-  padding: var(--primitives-padding-5);
-  border: var(--primitives-border-width-default) solid var(--component-card-border);
-  border-radius: var(--primitives-border-radius-md);
-  background: var(--component-card-background);
 }
 
 .rp-layers__tabular {
@@ -244,9 +240,6 @@ function handleSave() {
 .rp-layers__table {
   display: flex;
   flex-direction: column;
-  border: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-subtle);
-  border-radius: var(--primitives-border-radius-sm);
-  overflow: hidden;
 }
 
 .rp-layers__thead {

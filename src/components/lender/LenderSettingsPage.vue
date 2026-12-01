@@ -73,8 +73,6 @@ function handleManageWebhook() {
       <aside class="lender-settings__rail">
         <nav class="lender-settings__nav" aria-label="Settings sections">
           <div class="lender-settings__nav-group">
-            <span class="lender-settings__group-label">Underwriting</span>
-
             <button
               type="button"
               class="lender-settings__nav-item lender-settings__nav-item--parent"
@@ -256,10 +254,6 @@ function handleManageWebhook() {
   display: flex;
   flex-direction: column;
   gap: var(--primitives-padding-4);
-  padding: var(--primitives-padding-3);
-  border: var(--primitives-border-width-default) solid var(--component-card-border);
-  border-radius: var(--primitives-border-radius-md);
-  background: var(--component-card-background);
 }
 
 .lender-settings__nav-group {

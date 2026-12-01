@@ -257,6 +257,21 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
   if (scale === 'Small') return 'warning'
   return 'neutral'
 }
+
+const LEGAL_PREFIXES = new Set(['PT', 'CV', 'UD', 'PD', 'FA'])
+
+function maskCounterpartyName(name: string): string {
+  const tokens = name.trim().split(/\s+/).filter(Boolean)
+  if (tokens.length === 0) return 'PT ****'
+
+  return tokens
+    .map((word, idx) => {
+      if (idx === 0 && LEGAL_PREFIXES.has(word.toUpperCase())) return word
+      if (idx === tokens.length - 1 && /^tbk\.?$/i.test(word)) return word
+      return `${word.charAt(0)}****`
+    })
+    .join(' ')
+}
 </script>
 
 <template>
@@ -373,11 +388,11 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
                 <th scope="col">Application Number</th>
                 <th scope="col">Loan Type</th>
                 <th scope="col">Company Name</th>
-                <th scope="col">Industry</th>
-                <th scope="col">Loan Details</th>
-                <th scope="col">Estimated Loan</th>
-                <th scope="col">Business Scale</th>
+                <th scope="col" class="leads-table__num">Estimated Loan</th>
                 <th scope="col">Risk Pulse</th>
+                <th scope="col">Loan Details</th>
+                <th scope="col">Industry</th>
+                <th scope="col">Business Scale</th>
                 <th scope="col" class="leads-table__actions-head">Action</th>
               </tr>
             </thead>
@@ -437,34 +452,9 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
                   </template>
                 </td>
 
-                <td class="leads-table__industry">
-                  <span class="leads-table__text">{{ lead.industry }}</span>
-                </td>
-
-                <td class="leads-table__details">
-                  <div class="leads-table__detail-line">
-                    <span class="leads-table__detail-label">Commercial Invoice No.:</span>
-                    <span class="leads-table__detail-value lender-leads__tabular">
-                      {{ lead.collateral.invoiceNumber }}
-                    </span>
-                  </div>
-                  <div class="leads-table__detail-line">
-                    <span class="leads-table__detail-label">Counterparty:</span>
-                    <span class="leads-table__detail-value">
-                      {{ lead.collateral.counterpartyName }}
-                    </span>
-                  </div>
-                </td>
-
-                <td class="leads-table__nowrap">
+                <td class="leads-table__nowrap leads-table__num">
                   <span class="leads-table__amount lender-leads__tabular">
                     {{ formatRupiah(lead.estimatedLoanAmount) }}
-                  </span>
-                </td>
-
-                <td class="leads-table__nowrap">
-                  <span class="leads-table__chip" :data-tone="scaleTone(lead.businessScale)">
-                    {{ lead.businessScale }}
                   </span>
                 </td>
 
@@ -490,6 +480,35 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
                       {{ formatDelta(riskProfileById[lead.id].current.deltaVsPrev) }} vs previous month
                     </span>
                   </template>
+                </td>
+
+                <td class="leads-table__details">
+                  <div class="leads-table__detail-line">
+                    <span class="leads-table__detail-label">Commercial Invoice No.:</span>
+                    <span class="leads-table__detail-value lender-leads__tabular">
+                      {{ lead.collateral.invoiceNumber }}
+                    </span>
+                  </div>
+                  <div class="leads-table__detail-line">
+                    <span class="leads-table__detail-label">Counterparty:</span>
+                    <span class="leads-table__detail-value">
+                      {{
+                        lead.state === 'unclaimed'
+                          ? maskCounterpartyName(lead.collateral.counterpartyName)
+                          : lead.collateral.counterpartyName
+                      }}
+                    </span>
+                  </div>
+                </td>
+
+                <td class="leads-table__industry">
+                  <span class="leads-table__text">{{ lead.industry }}</span>
+                </td>
+
+                <td class="leads-table__nowrap">
+                  <span class="leads-table__chip" :data-tone="scaleTone(lead.businessScale)">
+                    {{ lead.businessScale }}
+                  </span>
                 </td>
 
                 <td class="leads-table__actions">
@@ -665,13 +684,10 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
   display: flex;
   flex-direction: column;
   min-width: 0;
-  border: var(--primitives-border-width-default) solid var(--component-card-border);
-  border-radius: var(--primitives-border-radius-lg);
-  background: var(--component-card-background);
 }
 
 .lender-leads__tabs-bar {
-  padding: 0 var(--primitives-padding-6);
+  padding: 0;
   border-bottom: var(--primitives-border-width-default) solid var(--component-tabs-line-border);
 }
 
@@ -744,7 +760,7 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
   align-items: center;
   justify-content: space-between;
   gap: var(--primitives-padding-4);
-  padding: var(--primitives-padding-4) var(--primitives-padding-6);
+  padding: var(--primitives-padding-4) 0;
   border-bottom: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-subtle);
 }
 
@@ -871,19 +887,19 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
 
 .leads-table-wrap {
   overflow-x: auto;
-  padding: 0 var(--primitives-padding-6);
 }
 
 .leads-table {
   width: 100%;
-  border-collapse: collapse;
+  border-collapse: separate;
+  border-spacing: 0;
   color: var(--component-table-row-text);
-  font-size: var(--primitives-font-sizes-sm);
-  line-height: var(--primitives-line-heights-sm);
+  font-size: var(--primitives-font-sizes-xs);
+  line-height: var(--primitives-line-heights-xs);
 }
 
 .leads-table thead th {
-  padding: var(--primitives-padding-3) var(--primitives-padding-2);
+  padding: var(--primitives-padding-2) var(--primitives-padding-3);
   border-bottom: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-subtle);
   background: transparent;
   color: var(--component-table-header-text);
@@ -906,14 +922,39 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
 
 .leads-table thead th.leads-table__actions-head,
 .leads-table td.leads-table__actions {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  padding-left: var(--primitives-padding-3);
+  border-left: var(--primitives-border-width-default) solid var(--component-table-cell-divider);
+  background: var(--component-card-background);
   text-align: right;
 }
 
+.leads-table thead th.leads-table__actions-head {
+  z-index: 3;
+}
+
+.leads-table tbody tr:hover td.leads-table__actions {
+  background: var(--component-table-cell-hover);
+}
+
 .leads-table tbody td {
-  padding: var(--primitives-padding-3) var(--primitives-padding-2);
+  padding: var(--primitives-padding-3);
   border-bottom: var(--primitives-border-width-default) solid var(--component-table-cell-divider);
   font-weight: 400;
   text-align: left;
+  vertical-align: top;
+  white-space: nowrap;
+}
+
+/* Amounts and other figures align right so digits line up down the column. */
+.leads-table thead th.leads-table__num,
+.leads-table tbody td.leads-table__num {
+  text-align: right;
+}
+
+.leads-table td.leads-table__actions {
   vertical-align: middle;
 }
 
@@ -932,7 +973,7 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
 .leads-table__primary {
   display: block;
   color: var(--semantic-text-ach-color-text-default);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .leads-table__sub {
@@ -958,13 +999,13 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
 .leads-table__code {
   color: var(--semantic-text-ach-color-text-default);
   font-size: var(--primitives-font-sizes-xs);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .leads-table__copy-btn {
   display: inline-grid;
-  width: var(--primitives-padding-6);
-  height: var(--primitives-padding-6);
+  width: var(--primitives-padding-5);
+  height: var(--primitives-padding-5);
   place-items: center;
   padding: 0;
   border: 0;
@@ -985,26 +1026,17 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
 }
 
 .leads-table__copy-icon {
-  width: var(--primitives-font-sizes-sm);
-  height: var(--primitives-font-sizes-sm);
+  width: var(--primitives-font-sizes-xs);
+  height: var(--primitives-font-sizes-xs);
   background: currentColor;
   mask: url('/icons/text-formatting/content-copy.svg') center / contain no-repeat;
   -webkit-mask: url('/icons/text-formatting/content-copy.svg') center / contain no-repeat;
 }
 
-.leads-table__loan-type {
-  min-width: 128px;
-}
-
 .leads-table__loan-title {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--primitives-padding-2);
-}
-
-.leads-table__company {
-  min-width: 140px;
 }
 
 .leads-table__masked-row {
@@ -1014,23 +1046,10 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
 }
 
 .leads-table__lock-icon {
-  width: var(--primitives-font-sizes-sm);
-  height: var(--primitives-font-sizes-sm);
+  width: var(--primitives-font-sizes-xs);
+  height: var(--primitives-font-sizes-xs);
   flex: 0 0 auto;
   opacity: 0.72;
-}
-
-.leads-table__industry {
-  min-width: 96px;
-}
-
-.leads-table__details {
-  min-width: 168px;
-}
-
-.leads-table__risk-pulse {
-  min-width: 124px;
-  white-space: nowrap;
 }
 
 .leads-table__risk-head {
@@ -1041,9 +1060,9 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
 
 .leads-table__risk-score {
   color: var(--semantic-text-ach-color-text-default);
-  font-size: var(--primitives-font-sizes-sm);
+  font-size: var(--primitives-font-sizes-xs);
   font-weight: 600;
-  line-height: var(--primitives-line-heights-sm);
+  line-height: var(--primitives-line-heights-xs);
 }
 
 .leads-table__risk-delta {
@@ -1064,7 +1083,6 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
 
 .leads-table__detail-line {
   display: flex;
-  flex-wrap: wrap;
   gap: var(--primitives-padding-1);
   font-size: var(--primitives-font-sizes-xs);
   line-height: var(--primitives-line-heights-xs);
@@ -1086,16 +1104,17 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
 .leads-table__amount {
   color: var(--semantic-text-ach-color-text-default);
   font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .leads-table__chip {
   display: inline-flex;
   align-items: center;
-  padding: 2px var(--primitives-padding-2);
+  padding: 0 var(--primitives-padding-2);
   border-radius: var(--primitives-border-radius-infinite);
-  font-size: var(--primitives-font-sizes-xs);
+  font-size: var(--primitives-font-sizes-2xs);
   font-weight: 600;
-  line-height: var(--primitives-line-heights-xs);
+  line-height: var(--primitives-line-heights-2xs);
   white-space: nowrap;
 }
 
@@ -1160,7 +1179,7 @@ function scaleTone(scale: BusinessScale): 'info' | 'success' | 'warning' | 'neut
   align-items: center;
   justify-content: space-between;
   gap: var(--primitives-padding-4);
-  padding: var(--primitives-padding-4) var(--primitives-padding-6);
+  padding: var(--primitives-padding-4) 0;
 }
 
 .lender-leads__rows-control {
