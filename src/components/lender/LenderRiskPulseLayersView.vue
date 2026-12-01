@@ -7,11 +7,9 @@ import type { LenderRiskCategoryConfig, LenderRiskLayerConfig } from '@/lib/lend
 
 const snackbar = useSnackbar()
 const {
-  profiles,
   draftProfile,
   isDraftDirty,
   markDirty,
-  selectScoringProfile,
   saveDraftScoringProfile,
   addDraftCategory,
   removeDraftCategory,
@@ -38,17 +36,6 @@ function categoriesForLayer(layerName: string): LenderRiskCategoryConfig[] {
 function formatWeightDisplay(weight: number): string {
   if (weight === 0) return '0.00'
   return Number(weight.toFixed(6)).toString()
-}
-
-function onProfileChange(event: Event) {
-  const nextId = (event.target as HTMLSelectElement).value
-  const switched = selectScoringProfile(nextId)
-  if (!switched) return
-  snackbar.show({
-    variant: 'success',
-    title: 'Profile switched',
-    description: `Active profile: ${switched.name}.`,
-  })
 }
 
 function onLayerWeightInput(layer: LenderRiskLayerConfig, event: Event) {
@@ -89,27 +76,6 @@ function handleSave() {
   <section class="rp-layers" aria-labelledby="rp-layers-heading">
     <div class="rp-layers__top">
       <h2 id="rp-layers-heading" class="rp-layers__title">Layer and Category</h2>
-    </div>
-
-    <div class="rp-layers__toolbar">
-      <div class="rp-layers__select-wrap">
-        <select
-          :value="draftProfile.id"
-          aria-label="Scoring profile"
-          class="rp-layers__select"
-          @change="onProfileChange"
-        >
-          <option v-for="prof in profiles" :key="prof.id" :value="prof.id">
-            {{ prof.name }}
-          </option>
-        </select>
-        <img
-          src="/icons/ui-actions/expand-more.svg"
-          alt=""
-          aria-hidden="true"
-          class="rp-layers__select-chevron"
-        />
-      </div>
     </div>
 
     <div class="rp-layers__table" role="region" aria-label="Layer and Category">
@@ -273,48 +239,6 @@ function handleSave() {
   font-size: var(--primitives-font-sizes-lg);
   font-weight: 700;
   line-height: var(--primitives-line-heights-lg);
-}
-
-.rp-layers__toolbar {
-  display: flex;
-  align-items: center;
-}
-
-.rp-layers__select-wrap {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  min-width: 200px;
-}
-
-.rp-layers__select {
-  box-sizing: border-box;
-  width: 100%;
-  height: var(--primitives-padding-8);
-  padding: 0 var(--primitives-padding-7) 0 var(--primitives-padding-3);
-  border: var(--primitives-border-width-default) solid var(--component-select-field-border);
-  border-radius: var(--primitives-border-radius-sm);
-  background: var(--component-select-field-background);
-  color: var(--component-select-field-text);
-  font-family: inherit;
-  font-size: var(--primitives-font-sizes-xs);
-  font-weight: 500;
-  appearance: none;
-  cursor: pointer;
-}
-
-.rp-layers__select:focus-visible {
-  border-color: var(--component-select-field-border-focus);
-  outline: var(--primitives-border-width-2) solid var(--component-select-field-border-focus);
-  outline-offset: 1px;
-}
-
-.rp-layers__select-chevron {
-  position: absolute;
-  right: var(--primitives-padding-2);
-  width: var(--primitives-padding-4);
-  height: var(--primitives-padding-4);
-  pointer-events: none;
 }
 
 .rp-layers__table {
