@@ -15,7 +15,6 @@ watch(open, (isOpen) => {
 
 const emit = defineEmits<{
   browse: []
-  lookup: []
 }>()
 
 const dialogStyle: StyleValue = {
@@ -50,11 +49,6 @@ function close() {
 function handleBrowse() {
   open.value = false
   emit('browse')
-}
-
-function handleLookup() {
-  open.value = false
-  emit('lookup')
 }
 </script>
 
@@ -120,16 +114,6 @@ function handleLookup() {
                 <template #trailingIcon>
                   <span class="rp-onboard__cta-arrow" aria-hidden="true"></span>
                 </template>
-              </Button>
-
-              <Button
-                type="button"
-                variant="outline"
-                color="neutral"
-                class="rp-onboard__secondary"
-                @click="handleLookup"
-              >
-                Request by NPWP
               </Button>
             </div>
           </div>
