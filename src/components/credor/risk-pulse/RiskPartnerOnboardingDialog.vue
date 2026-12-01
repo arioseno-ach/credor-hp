@@ -64,13 +64,15 @@ function handleBrowse() {
               alt="Credor RiskPulse"
             />
 
-            <DialogTitle class="rp-onboard__title">
-              Check partner scores before your next deal
-            </DialogTitle>
+            <div class="rp-onboard__header">
+              <DialogTitle class="rp-onboard__title">
+                Check partner scores before your next deal
+              </DialogTitle>
 
-            <DialogDescription class="rp-onboard__desc">
-              RiskPulse is not just for your own company. You can request a supplier or buyer's Company Health score before offering credit terms.
-            </DialogDescription>
+              <DialogDescription class="rp-onboard__desc">
+                RiskPulse is not just for your own company. You can request a supplier or buyer's Company Health score before offering credit terms.
+              </DialogDescription>
+            </div>
 
             <ul
               class="rp-onboard__list"
@@ -158,7 +160,13 @@ function handleBrowse() {
   width: 100%;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--primitives-padding-3);
+  gap: var(--primitives-padding-4);
+}
+
+.rp-onboard__header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--primitives-padding-1);
 }
 
 .rp-onboard__logo {
