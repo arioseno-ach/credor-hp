@@ -94,6 +94,7 @@ function toggleActiveStatus(dp: LenderRiskDatapointConfig) {
 }
 
 async function startWeightEdit(id: string) {
+  expandedRowIds.value[id] = true
   editingWeightId.value = id
   await nextTick()
   const el = document.getElementById(`dp-weight-edit-${id}`) as HTMLInputElement | null
@@ -327,7 +328,17 @@ function handleSave() {
               </td>
 
               <td class="rp-dp__nowrap rp-dp__tabular rp-dp__col-weight">
-                {{ formatWeight(dp.weight) }}
+                <div class="rp-dp__weight-row">
+                  <span>{{ formatWeight(dp.weight) }}</span>
+                  <button
+                    type="button"
+                    class="rp-dp__edit-btn"
+                    :aria-label="`Edit weight for ${dp.name}`"
+                    @click="startWeightEdit(dp.id)"
+                  >
+                    <span class="rp-dp__edit-icon" aria-hidden="true"></span>
+                  </button>
+                </div>
               </td>
             </tr>
 
@@ -591,7 +602,7 @@ function handleSave() {
 .rp-dp__col-status {
   box-sizing: border-box;
   position: sticky;
-  right: 84px;
+  right: 96px;
   z-index: 2;
   width: 118px;
   min-width: 118px;
@@ -603,8 +614,8 @@ function handleSave() {
   position: sticky;
   right: 0;
   z-index: 2;
-  width: 84px;
-  min-width: 84px;
+  width: 96px;
+  min-width: 96px;
 }
 
 .rp-dp__table thead th.rp-dp__col-exp,
