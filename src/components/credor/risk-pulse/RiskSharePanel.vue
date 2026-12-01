@@ -109,7 +109,7 @@ onBeforeUnmount(() => {
             <div class="gshare-access__info">
               <p class="gshare-access__title">Anyone at {{ partner.name }} with the link</p>
               <p class="gshare-access__desc">
-                Can verify NPWP {{ formatNpwp(partner.npwp) }} with their DJP Online auth key to share their report for
+                Can verify NPWP {{ formatNpwp(partner.npwp) }} by connecting their DJP Online account to share their report for
                 {{ ACCESS_DAYS }} days.
               </p>
             </div>
