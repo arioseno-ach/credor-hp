@@ -570,7 +570,6 @@ watch(activeId, async () => {
       <RiskPartnerOnboardingDialog
         v-model:open="partnerOnboardingOpen"
         @browse="openPartners()"
-        @lookup="openPartners()"
       />
     </template>
 

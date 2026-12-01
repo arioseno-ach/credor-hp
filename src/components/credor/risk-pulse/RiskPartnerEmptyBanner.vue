@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Button } from '@/components/ui/button'
-import { bandStrong } from './shared'
+import RiskGauge from './RiskGauge.vue'
 import type { PartnerScore } from './partner-access'
 
 const props = withDefaults(
@@ -87,54 +87,57 @@ const marqueePartners = computed(() =>
       </div>
     </div>
 
-    <!-- Cropped stacked Partner Report RiskPulse skeleton UI -->
+    <!-- Cropped Shared Partner Report preview (static, masked company identity) -->
     <div class="pb__stage" aria-hidden="true">
-      <div class="pb-mock">
-        <div class="pb-mock__back pb-mock__back--outer"></div>
-        <div class="pb-mock__back pb-mock__back--inner"></div>
+      <div class="pb-shot">
+        <div class="pb-shot__macbar">
+          <span class="pb-shot__dots">
+            <span class="pb-shot__dot pb-shot__dot--red"></span>
+            <span class="pb-shot__dot pb-shot__dot--yellow"></span>
+            <span class="pb-shot__dot pb-shot__dot--green"></span>
+          </span>
+          <span class="pb-shot__url">
+            <span class="pb-shot__url-lock"></span>
+            <span>achilles.id/partner-report</span>
+          </span>
+        </div>
 
-        <div class="pb-mock__front">
-          <div class="pb-mock__head">
-            <div class="pb-mock__head-left">
-              <span class="pb-mock__kicker">Partner Report</span>
-              <img src="/logo/logo-riskpulse.svg" alt="" class="pb-mock__logo" />
+        <div class="pb-shot__canvas">
+          <div class="pb-shot__scaled">
+            <div class="pb-shot__head">
+              <span class="pb-shot__avatar">SL</span>
+              <div class="pb-shot__head-copy">
+                <span class="pb-shot__eyebrow">Shared report · Company Health</span>
+                <span class="pb-shot__company">PT ****** ******** ******</span>
+                <span class="pb-shot__npwp">NPWP **.***.***.*-***.*** · Last update: ** *** 2026</span>
+              </div>
+              <span class="pb-shot__pdf">Download PDF</span>
             </div>
-            <span class="pb-mock__lock">
-              <span class="pb-mock__lock-icon"></span>
-            </span>
-          </div>
 
-          <div class="pb-mock__entity">
-            <span class="pb-mock__avatar"></span>
-            <div class="pb-mock__entity-lines">
-              <span class="pb-mock__skel pb-mock__skel--title"></span>
-              <span class="pb-mock__skel pb-mock__skel--sub"></span>
+            <div class="pb-shot__banner">
+              <span class="pb-shot__eye"></span>
+              <span>
+                <strong>Your partner</strong> shared this report with you. Read only for 90 days.
+              </span>
             </div>
-          </div>
 
-          <div class="pb-mock__score-block">
-            <div class="pb-mock__score-row">
-              <span class="pb-mock__skel pb-mock__skel--score"></span>
-              <span class="pb-mock__skel pb-mock__skel--chip"></span>
+            <div class="pb-shot__tabs">
+              <span class="pb-shot__tab pb-shot__tab--active">Verdict</span>
+              <span class="pb-shot__tab">Highlights</span>
+              <span class="pb-shot__tab">Breakdown</span>
             </div>
-            <div class="pb-mock__meter">
-              <span
-                v-for="(color, idx) in bandStrong"
-                :key="idx"
-                class="pb-mock__seg"
-                :style="{ background: color }"
-              ></span>
-            </div>
-          </div>
 
-          <div class="pb-mock__rows">
-            <div class="pb-mock__row">
-              <span class="pb-mock__skel pb-mock__skel--label-lg"></span>
-              <span class="pb-mock__skel pb-mock__skel--val"></span>
-            </div>
-            <div class="pb-mock__row">
-              <span class="pb-mock__skel pb-mock__skel--label-sm"></span>
-              <span class="pb-mock__skel pb-mock__skel--val"></span>
+            <div class="pb-shot__verdict">
+              <div class="pb-shot__gauge-wrap">
+                <RiskGauge :score="3.9" />
+              </div>
+              <div class="pb-shot__verdict-copy">
+                <span class="pb-shot__verdict-title">In the Stable band.</span>
+                <span class="pb-shot__verdict-sub">
+                  The areas below explain how this company scores.
+                </span>
+                <span class="pb-shot__verdict-meta">Based on ** of 106 indicators</span>
+              </div>
             </div>
           </div>
         </div>
@@ -145,9 +148,10 @@ const marqueePartners = computed(() =>
 
 <style scoped>
 .pb {
+  --pb-ease: cubic-bezier(0.22, 1, 0.36, 1);
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1.32fr) minmax(220px, 0.88fr);
+  grid-template-columns: minmax(0, 1.25fr) minmax(240px, 0.95fr);
   align-items: stretch;
   gap: var(--primitives-padding-4);
   min-width: 0;
@@ -315,208 +319,241 @@ const marqueePartners = computed(() =>
   line-height: var(--component-button-size-small-line-height);
 }
 
-/* Right stage: cropped stacked Partner Report skeleton UI */
+/* Right stage: cropped Shared Partner Report window */
 .pb__stage {
   position: relative;
   min-width: 0;
-  min-height: 188px;
+  min-height: 212px;
 }
 
-.pb-mock {
+.pb-shot {
   position: absolute;
-  top: var(--primitives-padding-5);
-  left: var(--primitives-padding-2);
-  right: -22px;
-  bottom: -18px;
-}
-
-.pb-mock__back {
-  position: absolute;
-  inset: 0;
-  border: var(--primitives-border-width-default) solid var(--component-card-border);
-  border-radius: var(--primitives-border-radius-md);
-  background: var(--component-card-background);
-}
-
-.pb-mock__back--outer {
-  background: color-mix(in srgb, var(--component-card-background) 78%, var(--semantic-bg-ach-color-bg-illustration-tint));
-  transform: translate(14px, -12px);
-  opacity: 0.75;
-}
-
-.pb-mock__back--inner {
-  background: color-mix(in srgb, var(--component-card-background) 92%, var(--semantic-bg-ach-color-bg-illustration-tint));
-  transform: translate(7px, -6px);
-  box-shadow: var(--semantic-elevation-ach-elevation-1);
-}
-
-.pb-mock__front {
-  position: relative;
+  top: var(--primitives-padding-4);
+  left: 0;
+  right: -24px;
+  bottom: -24px;
   display: flex;
-  height: 100%;
   flex-direction: column;
-  gap: var(--primitives-padding-3);
-  padding: var(--primitives-padding-3) var(--primitives-padding-4);
+  overflow: hidden;
   border: var(--primitives-border-width-default) solid var(--component-card-border);
-  border-radius: var(--primitives-border-radius-md);
+  border-radius: var(--primitives-border-radius-md) 0 0 0;
   background: var(--component-card-background);
   box-shadow: var(--semantic-elevation-ach-elevation-2);
 }
 
-.pb-mock__head {
+.pb-shot__macbar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--primitives-padding-2);
-  padding-right: var(--primitives-padding-5);
+  gap: var(--primitives-padding-5);
+  padding: 6px var(--primitives-padding-3);
+  border-bottom: var(--primitives-border-width-default) solid var(--component-card-border);
+  background: var(--semantic-bg-ach-color-bg-canvas);
 }
 
-.pb-mock__head-left {
-  display: flex;
+.pb-shot__dots {
+  display: inline-flex;
+  flex: 0 0 auto;
   align-items: center;
-  gap: var(--primitives-padding-2);
+  gap: 4px;
 }
 
-.pb-mock__kicker {
+.pb-shot__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--primitives-border-radius-infinite);
+}
+
+.pb-shot__dot--red {
+  background: var(--component-risk-score-meter-low-strong);
+}
+
+.pb-shot__dot--yellow {
+  background: var(--component-risk-score-meter-good-strong);
+}
+
+.pb-shot__dot--green {
+  background: var(--component-risk-score-meter-excellent-strong);
+}
+
+.pb-shot__url {
+  display: inline-flex;
+  flex: 0 0 210px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-left: var(--primitives-padding-4);
+  padding: 2px var(--primitives-padding-2);
+  border: var(--primitives-border-width-default) solid var(--component-card-border);
+  border-radius: var(--primitives-border-radius-sm);
+  background: var(--component-card-background);
   color: var(--semantic-text-ach-color-text-secondary);
   font-size: var(--primitives-font-sizes-2xs);
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
-.pb-mock__logo {
-  width: 54px;
-  height: 13px;
-}
-
-.pb-mock__lock {
-  display: grid;
-  width: 20px;
-  height: 20px;
-  flex: 0 0 20px;
-  place-items: center;
-  border-radius: var(--primitives-border-radius-xs);
-  background: var(--semantic-bg-info-ach-color-bg-info-surface);
-  color: var(--semantic-text-info-ach-color-text-info);
-}
-
-.pb-mock__lock-icon {
-  width: 12px;
-  height: 12px;
+.pb-shot__url-lock {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
   background: currentColor;
   mask: url('/icons/common-actions/lock.svg') center / contain no-repeat;
   -webkit-mask: url('/icons/common-actions/lock.svg') center / contain no-repeat;
 }
 
-.pb-mock__entity {
-  display: flex;
-  align-items: center;
-  gap: var(--primitives-padding-2);
-}
-
-.pb-mock__avatar {
-  width: 24px;
-  height: 24px;
-  flex: 0 0 24px;
-  border-radius: var(--primitives-border-radius-infinite);
-  background: var(--semantic-bg-ach-color-bg-surface-secondary);
-}
-
-.pb-mock__entity-lines {
-  display: flex;
+.pb-shot__canvas {
+  position: relative;
   flex: 1;
-  flex-direction: column;
-  gap: 5px;
+  overflow: hidden;
+  padding: var(--primitives-padding-3) var(--primitives-padding-4);
 }
 
-.pb-mock__skel {
-  display: block;
-  border-radius: var(--primitives-border-radius-infinite);
-  background: var(--semantic-bg-ach-color-bg-surface-secondary);
-}
-
-.pb-mock__skel--title {
-  width: 68%;
-  height: 8px;
-  background: var(--semantic-border-ach-color-border-strong);
-  opacity: 0.45;
-}
-
-.pb-mock__skel--sub {
-  width: 44%;
-  height: 6px;
-}
-
-.pb-mock__score-block {
+.pb-shot__scaled {
+  width: 600px;
   display: flex;
   flex-direction: column;
-  gap: var(--primitives-padding-2);
-  padding: var(--primitives-padding-2) var(--primitives-padding-3);
-  border-radius: var(--primitives-border-radius-sm);
-  background: var(--semantic-bg-ach-color-bg-canvas);
+  gap: var(--primitives-padding-3);
+  transform: scale(0.56);
+  transform-origin: top left;
 }
 
-.pb-mock__score-row {
+.pb-shot__head {
   display: flex;
   align-items: center;
-  gap: var(--primitives-padding-2);
-}
-
-.pb-mock__skel--score {
-  width: 34px;
-  height: 16px;
-  border-radius: var(--primitives-border-radius-xs);
-  background: var(--semantic-border-ach-color-border-strong);
-  opacity: 0.45;
-}
-
-.pb-mock__skel--chip {
-  width: 54px;
-  height: 14px;
-  background: var(--semantic-bg-info-ach-color-bg-info-surface);
-}
-
-.pb-mock__meter {
-  display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 3px;
-}
-
-.pb-mock__seg {
-  height: 5px;
-  border-radius: var(--primitives-border-radius-xs);
-  opacity: 0.65;
-}
-
-.pb-mock__rows {
-  display: flex;
-  flex-direction: column;
-  gap: var(--primitives-padding-2);
-  padding-right: var(--primitives-padding-5);
-}
-
-.pb-mock__row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: var(--primitives-padding-3);
 }
 
-.pb-mock__skel--label-lg {
-  width: 56%;
-  height: 6px;
+.pb-shot__avatar {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border: var(--primitives-border-width-default) solid var(--component-card-border);
+  border-radius: var(--primitives-border-radius-infinite);
+  background: var(--semantic-bg-ach-color-bg-canvas);
+  color: var(--semantic-text-ach-color-text-default);
+  font-size: var(--primitives-font-sizes-sm);
+  font-weight: 700;
 }
 
-.pb-mock__skel--label-sm {
-  width: 42%;
-  height: 6px;
+.pb-shot__head-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
-.pb-mock__skel--val {
-  width: 28px;
-  height: 6px;
+.pb-shot__eyebrow {
+  color: var(--semantic-text-ach-color-text-link);
+  font-size: var(--primitives-font-sizes-2xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.pb-shot__company {
+  color: var(--semantic-text-ach-color-text-default);
+  font-family: var(--primitives-font-families-display), sans-serif;
+  font-size: var(--primitives-font-sizes-lg);
+  font-weight: 700;
+  line-height: var(--primitives-line-heights-lg);
+  white-space: nowrap;
+}
+
+.pb-shot__npwp {
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-shot__pdf {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border: var(--primitives-border-width-default) solid var(--component-card-border);
+  border-radius: var(--primitives-border-radius-infinite);
+  color: var(--semantic-text-ach-color-text-default);
+  font-size: var(--primitives-font-sizes-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.pb-shot__banner {
+  display: flex;
+  align-items: center;
+  gap: var(--primitives-padding-2);
+  padding: var(--primitives-padding-2) var(--primitives-padding-3);
+  border: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-illustration);
+  border-radius: var(--primitives-border-radius-md);
+  background: var(--semantic-bg-ach-color-bg-illustration-tint);
+  color: var(--semantic-text-ach-color-text-default);
+  font-size: var(--primitives-font-sizes-xs);
+  white-space: nowrap;
+}
+
+.pb-shot__eye {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 14px;
+  background: var(--semantic-text-ach-color-text-link);
+  mask: url('/icons/common-actions/visibility.svg') center / contain no-repeat;
+  -webkit-mask: url('/icons/common-actions/visibility.svg') center / contain no-repeat;
+}
+
+.pb-shot__tabs {
+  display: flex;
+  gap: var(--primitives-padding-5);
+  border-bottom: var(--primitives-border-width-default) solid var(--component-table-cell-divider);
+}
+
+.pb-shot__tab {
+  padding-bottom: var(--primitives-padding-2);
+  border-bottom: 2px solid transparent;
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+  font-weight: 500;
+}
+
+.pb-shot__tab--active {
+  border-bottom-color: var(--semantic-text-ach-color-text-default);
+  color: var(--semantic-text-ach-color-text-default);
+  font-weight: 600;
+}
+
+.pb-shot__verdict {
+  display: flex;
+  align-items: center;
+  gap: var(--primitives-padding-6);
+  padding-top: var(--primitives-padding-2);
+}
+
+.pb-shot__gauge-wrap {
+  width: 210px;
+  flex: 0 0 210px;
+}
+
+.pb-shot__verdict-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.pb-shot__verdict-title {
+  color: var(--semantic-text-ach-color-text-default);
+  font-family: var(--primitives-font-families-display), sans-serif;
+  font-size: var(--primitives-font-sizes-lg);
+  font-weight: 700;
+}
+
+.pb-shot__verdict-sub {
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+}
+
+.pb-shot__verdict-meta {
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+  font-variant-numeric: tabular-nums;
 }
 
 @keyframes rp-marquee-ltr {
@@ -542,14 +579,13 @@ const marqueePartners = computed(() =>
   }
 
   .pb__stage {
-    min-height: 156px;
+    min-height: 180px;
   }
 
-  .pb-mock {
-    top: var(--primitives-padding-3);
+  .pb-shot {
     left: var(--primitives-padding-6);
     right: -12px;
-    bottom: -18px;
+    bottom: -20px;
   }
 }
 </style>

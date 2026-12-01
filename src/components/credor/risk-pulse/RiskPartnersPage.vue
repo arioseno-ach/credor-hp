@@ -112,10 +112,6 @@ async function handleOnboardingBrowse() {
   const firstAction = document.querySelector<HTMLElement>('#pp-panel .ptable__actions button')
   firstAction?.focus()
 }
-
-function handleOnboardingLookup() {
-  lookupOpen.value = true
-}
 </script>
 
 <template>
@@ -218,7 +214,6 @@ function handleOnboardingLookup() {
     <RiskPartnerOnboardingDialog
       v-model:open="onboardingOpen"
       @browse="handleOnboardingBrowse"
-      @lookup="handleOnboardingLookup"
     />
   </div>
 </template>
