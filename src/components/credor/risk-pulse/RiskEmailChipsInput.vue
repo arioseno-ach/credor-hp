@@ -182,12 +182,9 @@ defineExpose({ commitDraft, focusInput, reset })
     </div>
 
     <p v-if="error" :id="`${id}-error`" class="email-field__error" role="alert">{{ error }}</p>
-    <div v-else :id="`${id}-hint`" class="email-field__meta">
+    <div v-else-if="sentEmails.length || showSuggestion" :id="`${id}-hint`" class="email-field__meta">
       <span v-if="sentEmails.length" class="email-field__sent">
         Already sent to {{ sentEmails.join(', ') }}
-      </span>
-      <span v-else class="email-field__hint">
-        Leave blank if you only want to copy and share the link yourself.
       </span>
 
       <button
@@ -207,7 +204,7 @@ defineExpose({ commitDraft, focusInput, reset })
 .email-field {
   display: flex;
   flex-direction: column;
-  gap: var(--primitives-padding-1);
+  gap: var(--primitives-padding-2);
 }
 
 .email-field__head {

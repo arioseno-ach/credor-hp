@@ -18,6 +18,8 @@ export interface PartnerScore {
   score: number
   updatedOn: string
   status: PartnerAccessStatus
+  /** True when a previously granted 90-day access window expired or was revoked by the partner. */
+  accessExpired?: boolean
   requestedOn?: string
   accessUntil?: string
   /** Finance contact on file (suggested in the Share sheet, never auto-emailed unless added). */
@@ -80,9 +82,10 @@ const extras = [
   { id: 'bintang-retail', name: 'PT Bintang Retail Sejahtera', initials: 'BR', lastTransaction: '3 weeks ago' },
   { id: 'cahaya-farma', name: 'PT Cahaya Farma Indonesia', initials: 'CF', lastTransaction: '9 days ago' },
   { id: 'delta-energi', name: 'PT Delta Energi Lestari', initials: 'DE', lastTransaction: '5 days ago' },
+  { id: 'graha-niaga', name: 'PT Graha Niaga Mandiri', initials: 'GN', lastTransaction: '3 months ago' },
 ]
 
-const setup: Record<string, Pick<PartnerScore, 'npwp' | 'onAchilles' | 'authKeyReady' | 'score' | 'updatedOn' | 'status' | 'requestedOn' | 'accessUntil' | 'email' | 'consentCode'>> = {
+const setup: Record<string, Pick<PartnerScore, 'npwp' | 'onAchilles' | 'authKeyReady' | 'score' | 'updatedOn' | 'status' | 'accessExpired' | 'requestedOn' | 'accessUntil' | 'email' | 'consentCode'>> = {
   'sumber-logistik': { npwp: '0213456789012000', onAchilles: true, authKeyReady: true, score: 3.9, updatedOn: '01 Nov 2026', status: 'unlocked', requestedOn: '28 Oct 2026', accessUntil: '28 Jan 2027', email: 'finance@sumberlogistik.co.id', consentCode: '39BB659995DCF373' },
   'cipta-digital': { npwp: '0318273645091000', onAchilles: true, authKeyReady: true, score: 2.4, updatedOn: '01 Nov 2026', status: 'locked', email: 'finance@ciptadigital.co.id' },
   'nusantara-teknologi': { npwp: '0745362718290000', onAchilles: true, authKeyReady: false, score: 4.4, updatedOn: '01 Oct 2026', status: 'locked', email: 'keuangan@nusantaratek.co.id' },
@@ -93,6 +96,7 @@ const setup: Record<string, Pick<PartnerScore, 'npwp' | 'onAchilles' | 'authKeyR
   'bintang-retail': { npwp: '0236594817023000', onAchilles: true, authKeyReady: true, score: 2.2, updatedOn: '01 Nov 2026', status: 'unlocked', requestedOn: '05 Nov 2026', accessUntil: '03 Feb 2027', email: 'keuangan@bintangretail.co.id', consentCode: 'B72D18F4C0E96A35' },
   'cahaya-farma': { npwp: '0345716920834000', onAchilles: true, authKeyReady: true, score: 3.0, updatedOn: '01 Nov 2026', status: 'unlocked', requestedOn: '08 Nov 2026', accessUntil: '06 Feb 2027', email: 'treasury@cahayafarma.co.id', consentCode: 'C3E9A15B7D204F81' },
   'delta-energi': { npwp: '0458203619745000', onAchilles: true, authKeyReady: true, score: 4.6, updatedOn: '01 Nov 2026', status: 'unlocked', requestedOn: '12 Nov 2026', accessUntil: '10 Feb 2027', email: 'finance@deltaenergi.co.id', consentCode: 'D85F2C6A1E39B074' },
+  'graha-niaga': { npwp: '0619482736514000', onAchilles: true, authKeyReady: true, score: 3.4, updatedOn: '01 Nov 2026', status: 'locked', accessExpired: true, email: 'finance@grahaniaga.co.id' },
 }
 
 export function initialPartnerScores(): PartnerScore[] {

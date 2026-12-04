@@ -111,6 +111,7 @@ export function usePartnerAccess() {
     if (!partner) return
     if (partner.status === 'locked' || partner.status === 'declined') {
       return update(id, 'request', {
+        accessExpired: false,
         requestedOn: formatAccessDate(new Date()),
         consentCode: newConsentCode(),
       })

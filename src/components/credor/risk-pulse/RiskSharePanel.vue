@@ -5,7 +5,7 @@ import { DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { consentLink } from '@/composables/useAppView'
 import { usePartnerAccess } from '@/composables/usePartnerAccess'
 import RiskEmailChipsInput from './RiskEmailChipsInput.vue'
-import { ACCESS_DAYS, formatNpwp, type PartnerScore } from './partner-access'
+import { ACCESS_DAYS, type PartnerScore } from './partner-access'
 
 const props = defineProps<{
   partner: PartnerScore
@@ -42,12 +42,6 @@ async function copyStayOpen() {
   }
 }
 
-async function copyAndClose() {
-  if (sending.value) return
-  const ok = await copyConsentLink(props.partner.id, false)
-  if (ok) emits('close')
-}
-
 function sendViaEmail() {
   if (sending.value) return
   const valid = emailInputRef.value?.commitDraft() ?? true
@@ -76,10 +70,6 @@ onBeforeUnmount(() => {
   <div class="gshare">
     <header class="gshare__header">
       <div class="gshare__titles">
-        <p v-if="justCreated" class="gshare__created">
-          <span class="gshare__created-icon" aria-hidden="true"></span>
-          Link created<template v-if="partner.consentCode"> · Code {{ partner.consentCode }}</template>
-        </p>
         <DialogTitle class="gshare__title">
           {{ justCreated ? 'Consent link created' : `Share request with ${partner.name}` }}
         </DialogTitle>
@@ -99,8 +89,7 @@ onBeforeUnmount(() => {
     </header>
 
     <div class="gshare__body">
-      <section class="gshare-access" aria-labelledby="gshare-access-heading">
-        <h3 id="gshare-access-heading" class="gshare-access__heading">Consent link</h3>
+      <section class="gshare-access" aria-label="Consent link">
         <div class="gshare-access__card">
           <div class="gshare-access__row">
             <span class="gshare-access__badge" aria-hidden="true">
@@ -109,28 +98,30 @@ onBeforeUnmount(() => {
             <div class="gshare-access__info">
               <p class="gshare-access__title">Anyone at {{ partner.name }} with the link</p>
               <p class="gshare-access__desc">
-                Can verify NPWP {{ formatNpwp(partner.npwp) }} by connecting their DJP Online account to share their report for
-                {{ ACCESS_DAYS }} days.
+                Verify by connecting their DJP Online account to share their report for {{ ACCESS_DAYS }} days.
               </p>
             </div>
           </div>
 
           <div class="gshare-access__url-row">
             <span class="gshare-access__url">{{ shareUrl }}</span>
-            <button
+            <Button
+              size="small"
               type="button"
-              class="gshare-access__inline-copy"
+              class="gshare-access__copy-btn"
               :aria-label="copiedJustNow ? 'Link copied' : 'Copy consent link'"
               :disabled="sending"
               @click="copyStayOpen"
             >
-              <span
-                class="gshare__btn-icon"
-                :class="copiedJustNow ? 'gshare__btn-icon--check' : 'gshare__btn-icon--copy'"
-                aria-hidden="true"
-              ></span>
-              <span>{{ copiedJustNow ? 'Copied' : 'Copy' }}</span>
-            </button>
+              <template #leadingIcon>
+                <span
+                  class="gshare__btn-icon"
+                  :class="copiedJustNow ? 'gshare__btn-icon--check' : 'gshare__btn-icon--copy'"
+                  aria-hidden="true"
+                ></span>
+              </template>
+              {{ copiedJustNow ? 'Copied' : 'Copy Link' }}
+            </Button>
           </div>
         </div>
       </section>
@@ -146,52 +137,17 @@ onBeforeUnmount(() => {
       />
     </div>
 
-    <!-- When emails are entered: Copy link stays available on the left, and Send via email is the main CTA.
-         When no emails are entered: Copy link IS the main primary CTA on the right. -->
-    <footer class="gshare__footer" :class="{ 'gshare__footer--split': hasRecipientInput }">
-      <template v-if="hasRecipientInput">
-        <Button
-          variant="outline"
-          color="neutral"
-          type="button"
-          :disabled="sending"
-          @click="copyStayOpen"
-        >
-          <template #leadingIcon>
-            <span
-              class="gshare__btn-icon"
-              :class="copiedJustNow ? 'gshare__btn-icon--check' : 'gshare__btn-icon--link'"
-              aria-hidden="true"
-            ></span>
-          </template>
-          {{ copiedJustNow ? 'Link copied' : 'Copy link' }}
-        </Button>
-
-        <div class="gshare__right">
-          <Button variant="ghost" color="neutral" type="button" :disabled="sending" @click="emits('close')">
-            Close
-          </Button>
-          <Button type="button" :disabled="sending" :aria-busy="sending" @click="sendViaEmail">
-            {{
-              sending
-                ? 'Sending…'
-                : `Send via email${emails.length > 1 ? ` (${emails.length})` : ''}`
-            }}
-          </Button>
-        </div>
-      </template>
-
-      <template v-else>
-        <Button variant="outline" color="neutral" type="button" @click="emits('close')">
-          Close
-        </Button>
-        <Button type="button" @click="copyAndClose">
-          <template #leadingIcon>
-            <span class="gshare__btn-icon gshare__btn-icon--link" aria-hidden="true"></span>
-          </template>
-          Copy link
-        </Button>
-      </template>
+    <footer v-if="hasRecipientInput" class="gshare__footer">
+      <Button variant="outline" color="neutral" type="button" :disabled="sending" @click="emits('close')">
+        Close
+      </Button>
+      <Button type="button" :disabled="sending" :aria-busy="sending" @click="sendViaEmail">
+        {{
+          sending
+            ? 'Sending…'
+            : `Send via email${emails.length > 1 ? ` (${emails.length})` : ''}`
+        }}
+      </Button>
     </footer>
   </div>
 </template>
@@ -216,27 +172,6 @@ onBeforeUnmount(() => {
   min-width: 0;
   flex-direction: column;
   gap: var(--primitives-padding-1);
-}
-
-.gshare__created {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--primitives-padding-1);
-  margin: 0 0 2px;
-  color: var(--semantic-text-success-ach-color-text-success);
-  font-size: var(--primitives-font-sizes-xs);
-  font-weight: 600;
-  line-height: var(--primitives-line-heights-xs);
-  font-variant-numeric: tabular-nums;
-}
-
-.gshare__created-icon {
-  width: 14px;
-  height: 14px;
-  flex: 0 0 14px;
-  background: currentcolor;
-  mask: url('/icons/ui-actions/check-circle.svg') center / contain no-repeat;
-  -webkit-mask: url('/icons/ui-actions/check-circle.svg') center / contain no-repeat;
 }
 
 .gshare__title {
@@ -271,8 +206,7 @@ onBeforeUnmount(() => {
   background: var(--semantic-bg-ach-color-bg-surface-hover);
 }
 
-.gshare__close:focus-visible,
-.gshare-access__inline-copy:focus-visible {
+.gshare__close:focus-visible {
   outline: var(--primitives-border-width-2) solid var(--semantic-text-ach-color-text-link);
   outline-offset: var(--primitives-border-width-2);
 }
@@ -289,7 +223,7 @@ onBeforeUnmount(() => {
   flex: 1;
   flex-direction: column;
   gap: var(--primitives-padding-4);
-  padding: var(--primitives-padding-5) var(--primitives-padding-6);
+  padding: var(--primitives-padding-5) var(--primitives-padding-6) var(--primitives-padding-6);
   overflow-y: auto;
 }
 
@@ -297,14 +231,6 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: var(--primitives-padding-2);
-}
-
-.gshare-access__heading {
-  margin: 0;
-  color: var(--semantic-text-ach-color-text-default);
-  font-size: var(--primitives-font-sizes-sm);
-  font-weight: 600;
-  line-height: var(--primitives-line-heights-sm);
 }
 
 .gshare-access__card {
@@ -382,25 +308,8 @@ onBeforeUnmount(() => {
   user-select: all;
 }
 
-.gshare-access__inline-copy {
-  display: inline-flex;
+.gshare-access__copy-btn {
   flex: 0 0 auto;
-  align-items: center;
-  gap: var(--primitives-padding-1);
-  padding: var(--primitives-padding-1) var(--primitives-padding-2);
-  border: 0;
-  border-radius: var(--primitives-border-radius-xs);
-  background: var(--semantic-bg-ach-color-bg-surface-secondary);
-  color: var(--semantic-text-ach-color-text-default);
-  cursor: pointer;
-  font: inherit;
-  font-size: var(--primitives-font-sizes-xs);
-  font-weight: 500;
-  line-height: var(--primitives-line-heights-xs);
-}
-
-.gshare-access__inline-copy:hover:not(:disabled) {
-  background: var(--semantic-bg-ach-color-bg-surface-hover);
 }
 
 .gshare__footer {
@@ -414,37 +323,19 @@ onBeforeUnmount(() => {
   background: var(--component-card-background);
 }
 
-.gshare__footer--split {
-  justify-content: space-between;
-}
-
-.gshare__right {
-  display: flex;
-  align-items: center;
-  gap: var(--primitives-padding-2);
-}
-
 .gshare__btn-icon {
   display: block;
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   background: currentcolor;
 }
 
-.gshare__btn-icon--link {
-  mask: url('/icons/communications/link.svg') center / contain no-repeat;
-  -webkit-mask: url('/icons/communications/link.svg') center / contain no-repeat;
-}
-
 .gshare__btn-icon--copy {
-  width: 14px;
-  height: 14px;
   mask: url('/icons/text-formatting/content-copy.svg') center / contain no-repeat;
   -webkit-mask: url('/icons/text-formatting/content-copy.svg') center / contain no-repeat;
 }
 
 .gshare__btn-icon--check {
-  background: var(--semantic-icon-success-ach-color-icon-success);
   mask: url('/icons/ui-actions/check.svg') center / contain no-repeat;
   -webkit-mask: url('/icons/ui-actions/check.svg') center / contain no-repeat;
 }

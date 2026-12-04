@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import RiskBandChip from '@/components/credor/risk-pulse/RiskBandChip.vue'
@@ -17,8 +17,50 @@ import { formatRupiah, lineTotal, type SaleBuyer, type SaleLine } from './sales'
 // Mirrors the live Achilles "Sales Transaction" create page section by section; RiskPulse is the only addition.
 const { openSales } = useAppView()
 const { buyers, saveBuyer, createSale } = useSales()
-const { partners } = usePartnerAccess()
+const { partners, setPartnerSeedMode, copyConsentLink } = usePartnerAccess()
 const { show } = useSnackbar()
+const captureRequestOpen = ref(false)
+
+onMounted(() => {
+  const mode = new URLSearchParams(window.location.search).get('capture')
+  if (!mode) return
+  setPartnerSeedMode('populated')
+  const byId = (id: string) => buyers.value.find((b) => b.id === id)
+  if (mode === 'request-modal') {
+    const b = byId('cipta-digital')
+    if (b) { pickBuyer(b); captureRequestOpen.value = true }
+  } else if (mode === 'invalid-npwp') {
+    newBuyer()
+    draft.value.name = 'PT Maju Bersama'
+    draft.value.npwp = '01.234.567'
+    buyerSubmitted.value = true
+  } else if (mode === 'new-buyer') {
+    newBuyer()
+    draft.value.name = 'PT Baru Mandiri Sejahtera'
+    draft.value.npwp = '0891234567890000'
+    draft.value.email = 'finance@barumandiri.co.id'
+    draft.value.address = 'Jl. Sudirman Kav. 45, Jakarta Selatan, DKI Jakarta, 12190'
+  } else if (mode === 'pending-toast') {
+    const b = byId('sinar-pangan')
+    if (b) {
+      pickBuyer(b)
+      confirmBuyer()
+      copyConsentLink(b.id)
+    }
+  } else if (mode === 'declined-expanded') {
+    const b = byId('baja-perkasa')
+    if (b) pickBuyer(b)
+  } else if (mode === 'declined-collapsed') {
+    const b = byId('baja-perkasa')
+    if (b) { pickBuyer(b); confirmBuyer() }
+  } else if (mode === 'watch-band') {
+    const b = byId('bintang-retail')
+    if (b) { pickBuyer(b); confirmBuyer() }
+  } else if (mode === 'expired') {
+    const b = byId('graha-niaga')
+    if (b) { pickBuyer(b); confirmBuyer() }
+  }
+})
 
 const previewOpen = ref(true)
 
@@ -67,6 +109,7 @@ function pulseStatus(buyer: SaleBuyer) {
   if (pulse.status === 'pending') return 'Requested'
   if (pulse.status === 'declined') return 'Declined'
   if (pulse.status === 'unlocked') return 'Shared with you'
+  if (pulse.accessExpired) return 'Access expired'
   return 'Not shared yet'
 }
 
@@ -377,7 +420,7 @@ function notInPrototype(feature: string) {
             </div>
 
             <!-- RiskPulse sits last: after the user has chosen and checked the buyer, right before saving. -->
-            <SalesBuyerPulse :npwp="draft.npwp" :email="draft.email" :name="draft.name" />
+            <SalesBuyerPulse :npwp="draft.npwp" :email="draft.email" :name="draft.name" :initial-request-open="captureRequestOpen" />
 
             <footer class="sc__actions">
               <Button variant="outline" color="neutral" size="small" type="button" @click="cancelBuyer">Cancel</Button>

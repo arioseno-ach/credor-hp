@@ -141,7 +141,8 @@ if (LENDER_ROOT_HASH.test(window.location.hash)) {
   history.replaceState(null, '', '#/lender/leads')
 }
 
-const view = ref<AppView>(initialHashView ?? { name: 'home' })
+const initialCaptureMode = new URLSearchParams(window.location.search).get('capture')
+const view = ref<AppView>(initialCaptureMode ? { name: 'sales-create' } : (initialHashView ?? { name: 'home' }))
 
 // A consent link or lender route pasted into a tab that already has the app open only changes the hash.
 window.addEventListener('hashchange', () => {
