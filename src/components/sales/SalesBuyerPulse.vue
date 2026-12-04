@@ -13,7 +13,7 @@ import { usePartnerAccess } from '@/composables/usePartnerAccess'
  * the RiskPulse mark and the actions on top; what it means on the left and the score on the right below.
  * A score the buyer has not shared is blurred, never shown.
  */
-const props = defineProps<{ npwp: string; email: string; name: string }>()
+const props = defineProps<{ npwp: string; email: string; name: string; initialRequestOpen?: boolean }>()
 
 const { partners, lookup, addFromDirectory, addBuyer, copyConsentLink } = usePartnerAccess()
 
@@ -47,11 +47,14 @@ const caption = computed(() => {
     case 'declined':
       return `${company.value} declined your last request. You can ask again.`
     default:
+      if (partner.value?.accessExpired) {
+        return `Access to ${company.value}'s score expired or was revoked. Request their score again to see it.`
+      }
       return 'Lower the risk on this deal by knowing who you sell to. Request their score to see it.'
   }
 })
 
-const requestOpen = ref(false)
+const requestOpen = ref(Boolean(props.initialRequestOpen))
 
 function openRequest() {
   if (registered.value) addFromDirectory(registered.value.id)

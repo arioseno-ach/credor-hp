@@ -2,11 +2,10 @@
 import { onBeforeUnmount, ref, watch, type StyleValue } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { verifiedCompany } from '@/components/credor/personalisation'
 import { usePartnerAccess } from '@/composables/usePartnerAccess'
 import RiskRequestTerms from './RiskRequestTerms.vue'
 import RiskSharePanel from './RiskSharePanel.vue'
-import { ACCESS_DAYS, type PartnerScore } from './partner-access'
+import { formatNpwp, type PartnerScore } from './partner-access'
 
 const props = defineProps<{ partner: PartnerScore | null }>()
 
@@ -89,24 +88,20 @@ watch(open, (value) => {
         <!-- Step 1: Review what will be requested + accept 3 T&C -> Send request -->
         <div v-if="phase === 'confirm'" key="confirm" class="request">
           <div class="request__body">
-            <DialogTitle class="request__title">Request {{ partner.name }}'s Company Health report</DialogTitle>
-            <DialogDescription class="request__text">
-              You are about to request {{ partner.name }}'s Company Health report. Nothing is shared with you until they
-              review and approve.
-            </DialogDescription>
+            <DialogTitle class="request__title">
+              You are about to request {{ partner.name }}'s Company Health report
+            </DialogTitle>
 
-            <figure class="request__preview">
-              <figcaption class="request__preview-head">
-                <img src="/icons/custom/automatic-email-distribution.svg" alt="" aria-hidden="true" class="request__icon">
-                <span>Request preview</span>
-              </figcaption>
-              <p class="request__subject">{{ verifiedCompany.name }} asks to see your Company Health report</p>
-              <p class="request__text">
-                If you agree, they can read your Company Health report in Achilles and download it as a PDF for
-                {{ ACCESS_DAYS }} days. Your transactions stay private. You can revoke access at any time; a PDF already
-                downloaded stays with them.
-              </p>
-            </figure>
+            <dl class="request__meta">
+              <dt class="request__meta-label">Company Name</dt>
+              <dd class="request__meta-value">{{ partner.name }}</dd>
+              <dt class="request__meta-label">Company NPWP</dt>
+              <dd class="request__meta-value request__meta-value--tabular">{{ formatNpwp(partner.npwp) }}</dd>
+            </dl>
+
+            <DialogDescription class="request__text">
+              Nothing is shared with you until they review and approve.
+            </DialogDescription>
 
             <RiskRequestTerms ref="termsRef" v-model="termsAccepted" />
           </div>
@@ -160,45 +155,37 @@ watch(open, (value) => {
   margin: 0;
   font-family: var(--primitives-font-families-display), sans-serif;
   font-size: var(--primitives-font-sizes-lg);
-  font-weight: 600;
+  font-weight: 700;
   line-height: var(--primitives-line-heights-lg);
+}
+
+.request__meta {
+  display: grid;
+  grid-template-columns: minmax(112px, auto) 1fr;
+  row-gap: var(--primitives-padding-2);
+  column-gap: var(--primitives-padding-8);
+  margin: 0;
+  font-size: var(--primitives-font-sizes-sm);
+  line-height: var(--primitives-line-heights-sm);
+}
+
+.request__meta-label {
+  color: var(--semantic-text-ach-color-text-subtle);
+}
+
+.request__meta-value {
+  margin: 0;
+  color: var(--semantic-text-ach-color-text-default);
+}
+
+.request__meta-value--tabular {
+  font-variant-numeric: tabular-nums;
 }
 
 .request__text {
   margin: 0;
   color: var(--semantic-text-ach-color-text-secondary);
   font-size: var(--primitives-font-sizes-sm);
-  line-height: var(--primitives-line-heights-sm);
-}
-
-.request__preview {
-  display: flex;
-  flex-direction: column;
-  gap: var(--primitives-padding-2);
-  margin: 0;
-  padding: var(--primitives-padding-4);
-  border-radius: var(--primitives-border-radius-md);
-  background: var(--semantic-bg-ach-color-bg-surface-secondary);
-}
-
-.request__preview-head {
-  display: flex;
-  align-items: center;
-  gap: var(--primitives-padding-2);
-  color: var(--semantic-text-ach-color-text-secondary);
-  font-size: var(--primitives-font-sizes-xs);
-  line-height: var(--primitives-line-heights-xs);
-}
-
-.request__icon {
-  width: 16px;
-  height: 16px;
-}
-
-.request__subject {
-  margin: 0;
-  font-size: var(--primitives-font-sizes-sm);
-  font-weight: 600;
   line-height: var(--primitives-line-heights-sm);
 }
 
