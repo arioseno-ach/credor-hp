@@ -307,9 +307,9 @@ function handleBrowse() {
 .rp-onboard__item-title {
   margin: 0;
   color: var(--semantic-text-ach-color-text-default);
-  font-size: var(--primitives-font-sizes-xs);
+  font-size: var(--primitives-font-sizes-sm);
   font-weight: 600;
-  line-height: var(--primitives-line-heights-xs);
+  line-height: var(--primitives-line-heights-sm);
 }
 
 .rp-onboard__item-body {
