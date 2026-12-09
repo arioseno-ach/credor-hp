@@ -1692,9 +1692,9 @@ onMounted(() => heading.value?.focus({ preventScroll: true }))
 
 .cp__explainer-title {
   color: var(--semantic-text-ach-color-text-default);
-  font-size: var(--primitives-font-sizes-xs);
+  font-size: var(--primitives-font-sizes-sm);
   font-weight: 600;
-  line-height: var(--primitives-line-heights-xs);
+  line-height: var(--primitives-line-heights-sm);
 }
 
 .cp__explainer-body {

@@ -19,6 +19,16 @@ const editingWeightId = ref<string | null>(null)
 
 const layerOptions = computed(() => draftProfile.value.layers.map((l) => l.name))
 
+const layerWeightMap = computed<Record<string, number>>(() =>
+  Object.fromEntries(draftProfile.value.layers.map((layer) => [layer.name, layer.weight])),
+)
+
+const categoryWeightMap = computed<Record<string, number>>(() =>
+  Object.fromEntries(
+    draftProfile.value.categories.map((cat) => [`${cat.layerName}::${cat.name}`, cat.weight]),
+  ),
+)
+
 const categoryOptions = computed(() => {
   const cats =
     layerFilter.value === 'all'
@@ -136,6 +146,19 @@ function formatWeight(weight: number): string {
   return Number(weight.toFixed(6)).toString()
 }
 
+function getLayerWeight(layerName: string): string {
+  const weight = layerWeightMap.value[layerName]
+  if (weight === undefined) return '-'
+  return weight.toFixed(2)
+}
+
+function getCategoryWeight(layerName: string, categoryName: string): string {
+  const weight = categoryWeightMap.value[`${layerName}::${categoryName}`]
+  if (weight === undefined) return '-'
+  if (weight === 0) return '0.00'
+  return Number(weight.toFixed(6)).toString()
+}
+
 function categorySharePct(dp: LenderRiskDatapointConfig): number {
   if (!dp.active || dp.weight <= 0) return 0
   const siblings = draftProfile.value.datapoints.filter(
@@ -160,10 +183,14 @@ function layerSharePct(dp: LenderRiskDatapointConfig): number {
 
 <template>
   <section class="rp-dp" aria-labelledby="rp-dp-heading">
-    <div class="rp-dp__header">
-      <h3 id="rp-dp-heading" class="rp-dp__title">Datapoint</h3>
+    <h3 id="rp-dp-heading" class="rp-dp__sr-only">Datapoints</h3>
 
-      <div v-if="hasActiveFilters" class="rp-dp__header-actions">
+    <div v-if="hasActiveFilters" class="rp-dp__header">
+      <span class="rp-dp__filter-summary rp-dp__tabular">
+        Showing {{ filteredDatapoints.length }} of {{ draftProfile.datapoints.length }} datapoints
+      </span>
+
+      <div class="rp-dp__header-actions">
         <Button
           type="button"
           variant="outline"
@@ -238,9 +265,11 @@ function layerSharePct(dp: LenderRiskDatapointConfig): number {
           <tr>
             <th scope="col" class="rp-dp__col-exp"><span class="rp-dp__sr-only">Expand</span></th>
             <th scope="col">Layer</th>
+            <th scope="col">Layer weight</th>
             <th scope="col">ID</th>
             <th scope="col">Name</th>
             <th scope="col">Category</th>
+            <th scope="col">Category weight</th>
             <th scope="col">Definition</th>
             <th scope="col">What is good</th>
             <th scope="col" class="rp-dp__col-status">Status</th>
@@ -249,7 +278,7 @@ function layerSharePct(dp: LenderRiskDatapointConfig): number {
         </thead>
         <tbody>
           <tr v-if="paginatedDatapoints.length === 0">
-            <td colspan="9" class="rp-dp__empty-cell">No datapoints match the current filters.</td>
+            <td colspan="11" class="rp-dp__empty-cell">No datapoints match the current filters.</td>
           </tr>
 
           <template v-for="dp in paginatedDatapoints" :key="dp.id">
@@ -278,6 +307,10 @@ function layerSharePct(dp: LenderRiskDatapointConfig): number {
 
               <td class="rp-dp__nowrap">{{ dp.layerName }}</td>
 
+              <td class="rp-dp__nowrap rp-dp__tabular rp-dp__cell-ref-weight">
+                {{ getLayerWeight(dp.layerName) }}
+              </td>
+
               <td class="rp-dp__nowrap rp-dp__tabular">{{ dp.code }}</td>
 
               <td class="rp-dp__cell-name">
@@ -292,6 +325,10 @@ function layerSharePct(dp: LenderRiskDatapointConfig): number {
 
               <td class="rp-dp__cell-cat">
                 <span class="rp-dp__clamp">{{ dp.categoryName }}</span>
+              </td>
+
+              <td class="rp-dp__nowrap rp-dp__tabular rp-dp__cell-ref-weight">
+                {{ getCategoryWeight(dp.layerName, dp.categoryName) }}
               </td>
 
               <td class="rp-dp__cell-def">
@@ -339,7 +376,7 @@ function layerSharePct(dp: LenderRiskDatapointConfig): number {
 
             <!-- Expanded Datapoint Details -->
             <tr v-if="expandedRowIds[dp.id]" class="rp-dp__detail-row">
-              <td colspan="9" class="rp-dp__detail-cell">
+              <td colspan="11" class="rp-dp__detail-cell">
                 <div class="rp-dp__detail-grid">
                   <div class="rp-dp__detail-col">
                     <span class="rp-dp__detail-label">ID</span>
@@ -390,10 +427,10 @@ function layerSharePct(dp: LenderRiskDatapointConfig): number {
                       </template>
                     </div>
                     <span class="rp-dp__weight-meta rp-dp__tabular">
-                      {{ categorySharePct(dp) }}% in Category {{ dp.categoryName }}
+                      {{ categorySharePct(dp) }}% in Category {{ dp.categoryName }} (weight {{ getCategoryWeight(dp.layerName, dp.categoryName) }})
                     </span>
                     <span class="rp-dp__weight-meta rp-dp__tabular">
-                      {{ layerSharePct(dp) }}% in Layer {{ dp.layerName }}
+                      {{ layerSharePct(dp) }}% in Layer {{ dp.layerName }} (weight {{ getLayerWeight(dp.layerName) }})
                     </span>
                   </div>
                 </div>
@@ -452,13 +489,10 @@ function layerSharePct(dp: LenderRiskDatapointConfig): number {
   gap: var(--primitives-padding-2);
 }
 
-.rp-dp__title {
-  margin: 0;
-  color: var(--semantic-text-ach-color-text-default);
-  font-family: var(--primitives-font-families-display), sans-serif;
-  font-size: var(--primitives-font-sizes-md);
-  font-weight: 600;
-  line-height: var(--primitives-line-heights-md);
+.rp-dp__filter-summary {
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+  line-height: var(--primitives-line-heights-sm);
 }
 
 .rp-dp__filters {
@@ -548,7 +582,7 @@ function layerSharePct(dp: LenderRiskDatapointConfig): number {
 
 .rp-dp__table {
   width: 100%;
-  min-width: 860px;
+  min-width: 1040px;
   border-collapse: separate;
   border-spacing: 0;
   color: var(--component-table-row-text);
@@ -656,6 +690,10 @@ function layerSharePct(dp: LenderRiskDatapointConfig): number {
 
 .rp-dp__nowrap {
   white-space: nowrap;
+}
+
+.rp-dp__cell-ref-weight {
+  color: var(--semantic-text-ach-color-text-secondary);
 }
 
 .rp-dp__cell-name {

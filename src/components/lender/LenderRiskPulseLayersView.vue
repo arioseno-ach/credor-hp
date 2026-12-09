@@ -74,7 +74,10 @@ function handleDeleteCategory(cat: LenderRiskCategoryConfig) {
 <template>
   <section class="rp-layers" aria-labelledby="rp-layers-heading">
     <div class="rp-layers__top">
-      <h3 id="rp-layers-heading" class="rp-layers__title">Layer and Category</h3>
+      <h3 id="rp-layers-heading" class="rp-layers__sr-only">Layer and Category</h3>
+      <p class="rp-layers__hint">
+        Expand a layer to adjust category weights or jump to its datapoints.
+      </p>
       <span
         class="rp-layers__weight-summary rp-layers__tabular"
         :data-invalid="!isLayerWeightValid ? 'true' : 'false'"
@@ -225,20 +228,28 @@ function handleDeleteCategory(cat: LenderRiskCategoryConfig) {
   font-variant-numeric: tabular-nums;
 }
 
+.rp-layers__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .rp-layers__top {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--primitives-padding-3);
 }
 
-.rp-layers__title {
+.rp-layers__hint {
   margin: 0;
-  color: var(--semantic-text-ach-color-text-default);
-  font-family: var(--primitives-font-families-display), sans-serif;
-  font-size: var(--primitives-font-sizes-md);
-  font-weight: 600;
-  line-height: var(--primitives-line-heights-md);
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+  line-height: var(--primitives-line-heights-sm);
 }
 
 .rp-layers__weight-summary {
