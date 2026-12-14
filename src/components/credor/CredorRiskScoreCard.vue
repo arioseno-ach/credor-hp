@@ -167,8 +167,9 @@ const segmentColors = computed(() => (isSynced.value ? strongSegmentColors : mut
       </Button>
     </div>
 
-    <!-- Partners as the card's last row: polished empty-state invitation before any partner shares, rotating scores after. -->
+    <!-- Partners as the card's last row when synced: empty-state invitation before any partner shares, rotating scores after. -->
     <button
+      v-if="isSynced"
       type="button"
       class="risk-card__partners"
       :class="{ 'risk-card__partners--empty': shared.length === 0 }"
@@ -246,8 +247,8 @@ const segmentColors = computed(() => (isSynced.value ? strongSegmentColors : mut
   text-align: center;
 }
 
-/* The partner row closes every state, full width, so the bottom padding goes. */
-.risk-card {
+/* The partner row closes the synced state, full width, so the bottom padding goes. */
+.risk-card--synced {
   padding-bottom: 0;
 }
 

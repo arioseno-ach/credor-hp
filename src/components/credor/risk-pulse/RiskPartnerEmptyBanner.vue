@@ -8,9 +8,11 @@ const props = withDefaults(
   defineProps<{
     partners: PartnerScore[]
     headingId?: string
+    compact?: boolean
   }>(),
   {
     headingId: 'rp-partners-title',
+    compact: false,
   },
 )
 
@@ -29,7 +31,7 @@ const marqueePartners = computed(() =>
 </script>
 
 <template>
-  <section class="pb" :aria-labelledby="headingId">
+  <section class="pb" :class="{ 'pb--compact': compact }" :aria-labelledby="headingId">
     <div class="pb__copy">
       <div class="pb__brand-row">
         <img src="/logo/logo-riskpulse.svg" alt="" aria-hidden="true" class="pb__brand-logo" />
@@ -587,5 +589,56 @@ const marqueePartners = computed(() =>
     right: -12px;
     bottom: -20px;
   }
+}
+
+/* Compact 320px right-sidebar variant */
+.pb--compact {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  background:
+    radial-gradient(
+      ellipse 110% 65% at 50% 88%,
+      var(--semantic-bg-info-ach-color-bg-info-surface) 0%,
+      transparent 74%
+    ),
+    var(--component-card-background);
+}
+
+.pb--compact .pb__copy {
+  gap: var(--primitives-padding-3);
+  padding: var(--primitives-padding-4);
+}
+
+.pb--compact .pb__title {
+  font-size: var(--primitives-font-sizes-base);
+  line-height: var(--primitives-line-heights-base);
+}
+
+.pb--compact .pb__actions {
+  gap: var(--primitives-padding-2);
+}
+
+.pb--compact .pb__stage {
+  min-height: 168px;
+}
+
+.pb--compact .pb-shot {
+  top: var(--primitives-padding-1);
+  left: var(--primitives-padding-4);
+  right: calc(-1 * var(--primitives-padding-4));
+  bottom: calc(-1 * var(--primitives-padding-4));
+}
+
+.pb--compact .pb-shot__macbar {
+  gap: var(--primitives-padding-3);
+}
+
+.pb--compact .pb-shot__url {
+  flex: 0 1 176px;
+  margin-left: var(--primitives-padding-2);
+}
+
+.pb--compact .pb-shot__scaled {
+  transform: scale(0.5);
 }
 </style>

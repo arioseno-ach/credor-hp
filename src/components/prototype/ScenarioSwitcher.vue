@@ -19,7 +19,7 @@ const {
 } = usePrototypeState()
 const { partnerSeedMode, setPartnerSeedMode } = usePartnerAccess()
 
-const collapsed = ref(false)
+const collapsed = ref(true)
 const { view } = useAppView()
 const chromeHidden =
   typeof window !== 'undefined' &&

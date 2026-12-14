@@ -27,13 +27,15 @@ import {
   summaryTier,
   verdictFallback,
 } from '@/lib/risk-pulse'
+import { getLayerVisual } from '@/lib/risk-pulse/layer-visuals'
 import RiskAreaTable from './RiskAreaTable.vue'
+import RiskBandChip from './RiskBandChip.vue'
 import RiskFactorRow from './RiskFactorRow.vue'
 import RiskGauge from './RiskGauge.vue'
 import RiskIndicatorList from './RiskIndicatorList.vue'
 import RiskPartnerEmptyBanner from './RiskPartnerEmptyBanner.vue'
 import RiskPartnerOnboardingDialog from './RiskPartnerOnboardingDialog.vue'
-import RiskPartnerPortfolio from './RiskPartnerPortfolio.vue'
+import RiskStatusPill from './RiskStatusPill.vue'
 import { Avatar } from '@/components/ui/avatar'
 import { formatNpwp, PARTNER_REPORT_URL } from './partner-access'
 import { usePartnerAccess } from '@/composables/usePartnerAccess'
@@ -42,7 +44,7 @@ import RiskScoreHead from './RiskScoreHead.vue'
 /** Set when reading a partner's report they shared; the page then hides everything about the signed-in company. */
 const props = defineProps<{ partnerId?: string }>()
 
-const { goHome, openApply, openPartners } = useAppView()
+const { goHome, openApply, openPartnerReport, openPartners } = useAppView()
 const { show } = useSnackbar()
 const { state: prototype, setRiskPulse } = usePrototypeState()
 
@@ -51,6 +53,7 @@ const { partners } = usePartnerAccess()
 const PARTNER_PREVIEW = 5
 const partner = computed(() => (props.partnerId ? partners.value.find((item) => item.id === props.partnerId) : undefined))
 const sharedPartnersCount = computed(() => partners.value.filter((item) => item.status === 'unlocked').length)
+const previewPartners = computed(() => partners.value.slice(0, PARTNER_PREVIEW))
 const partnerOnboardingOpen = ref(false)
 
 const view = computed(() => {
@@ -58,6 +61,7 @@ const view = computed(() => {
   return prototype.modules.riskPulse ?? 'ready'
 })
 const isReady = computed(() => view.value === 'ready')
+const showPartnerSidebar = computed(() => !props.partnerId && isReady.value)
 const summary = computed(() => (prototype.modules.summaryDown ? verdictFallback(report.value, summaryTier(overall.value)) : verdict))
 
 /** Why there is no report. Each state says what is happening and what to do next. */
@@ -151,7 +155,6 @@ const allChapters = [
   { id: 'rp-highlights', label: 'Highlights' },
   { id: 'rp-breakdown', label: 'Breakdown' },
   { id: 'rp-improve', label: 'How to improve' },
-  { id: 'rp-partners', label: 'Partners' },
 ]
 // A partner's report stops after Breakdown: improving and partners are about the signed-in company. The page is keyed per partner, so this never changes after setup.
 const chapters = props.partnerId ? allChapters.slice(0, 3) : allChapters
@@ -312,79 +315,88 @@ watch(activeId, async () => {
 </script>
 
 <template>
-  <div class="rp">
-    <header class="rp__header">
-      <button v-if="partnerId" type="button" class="rp__back" @click="openPartners()">
+  <div class="rp" :class="{ 'rp--with-sidebar': showPartnerSidebar }">
+    <button v-if="partnerId" type="button" class="rp__back" @click="openPartners()">
+      <span class="rp__back-icon" aria-hidden="true"></span>
+      Back to Partners
+    </button>
+    <div v-else class="rp__topbar">
+      <button
+        type="button"
+        class="rp__back rp__back--icon"
+        aria-label="Back to Home"
+        @click="goHome('risk-card-view-details')"
+      >
         <span class="rp__back-icon" aria-hidden="true"></span>
-        Back to Partners
       </button>
-      <button v-else type="button" class="rp__back" @click="goHome('risk-card-view-details')">
-        <span class="rp__back-icon" aria-hidden="true"></span>
-        Back to Home
-      </button>
-      <div class="rp__title-row">
-        <!-- A partner's report leads with who it belongs to, so it never reads as your own. -->
-        <div v-if="partner" class="rp__title-block rp__title-block--partner">
-          <Avatar :initials="partner.initials" />
-          <div>
-            <p class="rp__eyebrow">Shared report · Company Health</p>
-            <h1 id="risk-pulse-title" ref="titleHeading" class="rp__title" tabindex="-1">{{ partner.name }}</h1>
-            <p class="rp__subtitle">
-              NPWP {{ formatNpwp(partner.npwp) }}<template v-if="isReady"> · Last update: {{ partner.updatedOn }}</template>
-            </p>
+      <img class="rp__logo" src="/logo/logo-riskpulse.svg" alt="Credor RiskPulse" />
+    </div>
+
+    <div :class="{ rp__layout: showPartnerSidebar }">
+      <div class="rp__main">
+        <header class="rp__header">
+          <div class="rp__title-row">
+            <!-- A partner's report leads with who it belongs to, so it never reads as your own. -->
+            <div v-if="partner" class="rp__title-block rp__title-block--partner">
+              <Avatar :initials="partner.initials" />
+              <div>
+                <p class="rp__eyebrow">Shared report · Company Health</p>
+                <h1 id="risk-pulse-title" ref="titleHeading" class="rp__title" tabindex="-1">{{ partner.name }}</h1>
+                <p class="rp__subtitle">
+                  NPWP {{ formatNpwp(partner.npwp) }}<template v-if="isReady"> · Last update: {{ partner.updatedOn }}</template>
+                </p>
+              </div>
+            </div>
+            <div v-else class="rp__title-block">
+              <h1 id="risk-pulse-title" ref="titleHeading" class="rp__title" tabindex="-1">
+                {{ verifiedCompany.name }}
+              </h1>
+              <!-- Only the latest month has a sync date; earlier months are prototype history. -->
+              <p v-if="isReady && monthIndex === 0" class="rp__subtitle">
+                Last update: {{ riskPulseUpdatedAt }}
+              </p>
+            </div>
+            <div v-if="isReady" class="rp__actions">
+              <!-- A partner shares one report; the month history is the signed-in company's own. -->
+              <span v-if="!partner" class="rp__month">
+                <select v-model="monthKey" class="rp__month-select" aria-label="Report month">
+                  <option v-for="item in riskPulseMonths" :key="item.key" :value="item.key">
+                    {{ item.label }}
+                  </option>
+                </select>
+                <img
+                  class="rp__month-chevron"
+                  src="/icons/ui-actions/expand-more.svg"
+                  alt=""
+                  aria-hidden="true"
+                />
+              </span>
+              <Button
+                as="a"
+                variant="outline"
+                color="neutral"
+                size="small"
+                :href="reportUrl"
+                target="_blank"
+                rel="noopener"
+              >
+                <!-- One demo file for every month; only the month in the label follows the selection. -->
+                {{ partner ? 'Download PDF' : `${month.label} report` }}
+                <span class="rp__download-icon" aria-hidden="true"></span>
+                <span class="sr-only">(opens in a new tab)</span>
+              </Button>
+            </div>
           </div>
-        </div>
-        <div v-else class="rp__title-block">
-          <h1 id="risk-pulse-title" ref="titleHeading" class="rp__title" tabindex="-1">
-            <img class="rp__logo" src="/logo/logo-riskpulse.svg" alt="Credor RiskPulse" />
-          </h1>
-          <p class="rp__subtitle">
-            {{ verifiedCompany.name }}
-            <!-- Only the latest month has a sync date; earlier months are prototype history. -->
-            <template v-if="isReady && monthIndex === 0"> · Last update: {{ riskPulseUpdatedAt }}</template>
-          </p>
-        </div>
-        <div v-if="isReady" class="rp__actions">
-          <!-- A partner shares one report; the month history is the signed-in company's own. -->
-          <span v-if="!partner" class="rp__month">
-            <select v-model="monthKey" class="rp__month-select" aria-label="Report month">
-              <option v-for="item in riskPulseMonths" :key="item.key" :value="item.key">
-                {{ item.label }}
-              </option>
-            </select>
-            <img
-              class="rp__month-chevron"
-              src="/icons/ui-actions/expand-more.svg"
-              alt=""
-              aria-hidden="true"
-            />
+        </header>
+
+        <p v-if="partner && isReady" class="rp__shared" role="note">
+          <span class="rp__shared-icon" aria-hidden="true"></span>
+          <span>
+            <strong>{{ partner.name }}</strong> shared this report with you. Read only, until {{ partner.accessUntil }}.
           </span>
-          <Button
-            as="a"
-            variant="outline"
-            color="neutral"
-            size="small"
-            :href="reportUrl"
-            target="_blank"
-            rel="noopener"
-          >
-            <!-- One demo file for every month; only the month in the label follows the selection. -->
-            {{ partner ? 'Download PDF' : `${month.label} report` }}
-            <span class="rp__download-icon" aria-hidden="true"></span>
-            <span class="sr-only">(opens in a new tab)</span>
-          </Button>
-        </div>
-      </div>
-    </header>
+        </p>
 
-    <p v-if="partner && isReady" class="rp__shared" role="note">
-      <span class="rp__shared-icon" aria-hidden="true"></span>
-      <span>
-        <strong>{{ partner.name }}</strong> shared this report with you. Read only, until {{ partner.accessUntil }}.
-      </span>
-    </p>
-
-    <nav v-if="isReady" class="rp__nav" aria-label="Page sections">
+        <nav v-if="isReady" class="rp__nav" aria-label="Page sections">
       <ul ref="navList" class="rp__nav-list">
         <li v-for="chapter in chapters" :key="chapter.id">
           <a
@@ -500,6 +512,8 @@ watch(activeId, async () => {
           <AccordionTrigger>
             <RiskScoreHead
               :title="area.id === 'portfolio' ? 'Industry' : originalAreaLabel(area.name)"
+              :icon="getLayerVisual(area.id)?.icon"
+              :icon-tone="getLayerVisual(area.id)?.tone"
               :score="area.score"
               :delta="areaDelta(area.id)"
               :delta-label="previousMonth?.label.split(' ')[0]"
@@ -538,56 +552,113 @@ watch(activeId, async () => {
       </div>
     </section>
 
-    <template v-if="!partnerId">
-      <section
-        v-if="sharedPartnersCount > 0"
-        :id="chapters[4].id"
-        class="rp__chapter rp__card"
-        aria-labelledby="rp-partners-title"
-      >
-        <div class="rp__partners-head">
-          <h2 id="rp-partners-title" class="rp__h2" tabindex="-1">{{ chapters[4].label }}</h2>
-          <p class="rp__text">
-            Companies you have transacted with. Their Company Health report opens once they agree to share it.
-          </p>
-        </div>
-        <RiskPartnerPortfolio :partners="partners" :limit="PARTNER_PREVIEW" />
-        <Button variant="link" type="button" class="rp__see-all" @click="openPartners()">
-          See all {{ partners.length }} partners
-        </Button>
-      </section>
-
-      <RiskPartnerEmptyBanner
-        v-else
-        :id="chapters[4].id"
-        class="rp__chapter-banner"
-        :partners="partners"
-        heading-id="rp-partners-title"
-        @explore="openPartners()"
-        @how-it-works="partnerOnboardingOpen = true"
-      />
-
-      <RiskPartnerOnboardingDialog
-        v-model:open="partnerOnboardingOpen"
-        @browse="openPartners()"
-      />
-    </template>
-
-    <section v-if="!partnerId" class="rp__chapter rp__closing rp__card" aria-labelledby="rp-next-title">
-      <h2 id="rp-next-title" class="rp__h2">Next step</h2>
-      <p class="rp__text">
-        Companies in the {{ band }} band may qualify for rates from {{ startingRate }}% per month.
-      </p>
-      <Button size="large" type="button" @click="openApply({ kind: 'product', productId: 'ar' })">
-        Apply for financing
-      </Button>
-      <p class="rp__note">
-        This score is not a credit decision or a financing offer. Financing through Credor is provided by
-        OJK-licensed partners and is subject to their review.
-      </p>
-    </section>
     </template>
     <span ref="endMarker" aria-hidden="true"></span>
+      </div>
+
+      <aside v-if="showPartnerSidebar" class="rp__aside" aria-label="Partner scores">
+        <section
+          v-if="sharedPartnersCount > 0"
+          class="rp__partners-sidebar-card"
+          aria-labelledby="rp-partners-title"
+        >
+          <div class="rp__partners-sidebar-head">
+            <h2 id="rp-partners-title" class="rp__partners-sidebar-title" tabindex="-1">Partner scores</h2>
+            <span class="rp__partners-sidebar-meta">{{ sharedPartnersCount }} of {{ partners.length }} shared</span>
+          </div>
+          <ul class="rp__partners-sidebar-list">
+            <li v-for="item in previewPartners" :key="item.id">
+              <button
+                type="button"
+                class="rp__partners-sidebar-item"
+                @click="item.status === 'unlocked' ? openPartnerReport(item.id) : openPartners()"
+              >
+                <span class="rp__partners-sidebar-avatar" aria-hidden="true">{{ item.initials }}</span>
+                <span class="rp__partners-sidebar-name">{{ item.name }}</span>
+                <span v-if="item.status === 'unlocked'" class="rp__partners-sidebar-score">
+                  <RiskBandChip :score="item.score" />
+                  <span class="rp__partners-sidebar-num">{{ item.score.toFixed(1) }}</span>
+                </span>
+                <RiskStatusPill
+                  v-else-if="item.status === 'pending'"
+                  tone="warning"
+                  label="Pending"
+                />
+                <RiskStatusPill
+                  v-else-if="item.status === 'declined'"
+                  tone="error"
+                  label="Declined"
+                />
+                <span v-else class="rp__partners-sidebar-muted">Locked</span>
+              </button>
+            </li>
+          </ul>
+          <Button variant="link" type="button" class="rp__see-all" @click="openPartners()">
+            See all {{ partners.length }} partners
+          </Button>
+        </section>
+
+        <RiskPartnerEmptyBanner
+          v-else
+          compact
+          :partners="partners"
+          heading-id="rp-partners-title"
+          @explore="openPartners()"
+          @how-it-works="partnerOnboardingOpen = true"
+        />
+
+        <section class="rp__next-card" aria-labelledby="rp-next-title">
+          <div class="rp__next-brand-row">
+            <img
+              src="/logo/logo-credor-lockup-full-color-24px.svg"
+              alt="Credor"
+              class="rp__next-logo"
+            />
+            <span class="rp__next-eyebrow">Financing</span>
+          </div>
+
+          <div class="rp__next-copy">
+            <h2 id="rp-next-title" class="rp__next-title">
+              Rates from <span class="rp__next-rate">{{ startingRate }}%</span> / mo
+            </h2>
+            <p class="rp__next-sub">
+              Companies in the {{ band }} band may qualify for preferential Credor financing rates.
+            </p>
+          </div>
+
+          <ul class="rp__next-points">
+            <li class="rp__next-point">
+              <span class="rp__next-check" aria-hidden="true"></span>
+              <span>Invoice &amp; working capital financing</span>
+            </li>
+            <li class="rp__next-point">
+              <span class="rp__next-check" aria-hidden="true"></span>
+              <span>OJK-licensed lending partners</span>
+            </li>
+          </ul>
+
+          <Button
+            type="button"
+            size="default"
+            class="rp__next-cta"
+            @click="openApply({ kind: 'product', productId: 'ar', onboarding: true })"
+          >
+            Apply for financing
+          </Button>
+
+          <p class="rp__next-note">
+            This score is not a credit decision or a financing offer. Financing through Credor is provided by
+            OJK-licensed partners and is subject to their review.
+          </p>
+        </section>
+      </aside>
+    </div>
+
+    <RiskPartnerOnboardingDialog
+      v-if="!partnerId"
+      v-model:open="partnerOnboardingOpen"
+      @browse="openPartners()"
+    />
   </div>
 </template>
 
@@ -605,6 +676,261 @@ watch(activeId, async () => {
   font-family: var(--primitives-font-families-body), sans-serif;
 }
 
+.rp--with-sidebar {
+  max-width: 1160px;
+}
+
+.rp__layout {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  align-items: start;
+  row-gap: var(--primitives-padding-5);
+  column-gap: var(--primitives-padding-6);
+}
+
+.rp__main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.rp__aside {
+  position: sticky;
+  top: calc(var(--component-topbar-height) + var(--primitives-padding-4));
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--primitives-padding-4);
+}
+
+.rp__next-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--primitives-padding-3);
+  padding: var(--primitives-padding-4);
+  border: var(--primitives-border-width-default) solid var(--component-card-border);
+  border-radius: var(--primitives-border-radius-lg);
+  background:
+    radial-gradient(
+      ellipse 95% 75% at 88% 92%,
+      var(--semantic-bg-info-ach-color-bg-info-surface) 0%,
+      transparent 72%
+    ),
+    var(--component-card-background);
+}
+
+.rp__next-brand-row {
+  display: flex;
+  align-items: center;
+  gap: var(--primitives-padding-2);
+}
+
+.rp__next-logo {
+  width: auto;
+  height: 16px;
+  flex: 0 0 auto;
+}
+
+.rp__next-eyebrow {
+  padding-left: var(--primitives-padding-2);
+  border-left: var(--primitives-border-width-default) solid var(--component-card-border);
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-2xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  line-height: var(--primitives-line-heights-2xs);
+  text-transform: uppercase;
+}
+
+.rp__next-copy {
+  display: flex;
+  flex-direction: column;
+  gap: var(--primitives-padding-1);
+}
+
+.rp__next-rate-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--primitives-padding-2);
+}
+
+.rp__next-title {
+  margin: 0;
+  color: var(--semantic-text-ach-color-text-default);
+  font-family: var(--primitives-font-families-display), sans-serif;
+  font-size: var(--primitives-font-sizes-base);
+  font-weight: 700;
+  line-height: var(--primitives-line-heights-base);
+}
+
+.rp__next-rate {
+  font-variant-numeric: tabular-nums;
+}
+
+.rp__next-sub {
+  margin: 0;
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+  line-height: var(--primitives-line-heights-sm);
+}
+
+.rp__next-points {
+  display: flex;
+  flex-direction: column;
+  gap: var(--primitives-padding-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rp__next-point {
+  display: flex;
+  align-items: center;
+  gap: var(--primitives-padding-2);
+  color: var(--semantic-text-ach-color-text-default);
+  font-size: var(--primitives-font-sizes-xs);
+  line-height: var(--primitives-line-heights-xs);
+}
+
+.rp__next-check {
+  width: var(--primitives-padding-4);
+  height: var(--primitives-padding-4);
+  flex: 0 0 var(--primitives-padding-4);
+  background: var(--semantic-text-success-ach-color-text-success);
+  mask: url('/icons/ui-actions/check-circle.svg') center / contain no-repeat;
+  -webkit-mask: url('/icons/ui-actions/check-circle.svg') center / contain no-repeat;
+}
+
+.rp__next-cta {
+  width: 100%;
+  justify-content: center;
+}
+
+.rp__next-note {
+  margin: 0;
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-2xs);
+  line-height: var(--primitives-line-heights-xs);
+}
+
+.rp__partners-sidebar-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--primitives-padding-3);
+  padding: var(--primitives-padding-4);
+  border: var(--primitives-border-width-default) solid var(--component-card-border);
+  border-radius: var(--primitives-border-radius-lg);
+  background: var(--component-card-background);
+}
+
+.rp__partners-sidebar-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--primitives-padding-2);
+}
+
+.rp__partners-sidebar-title {
+  margin: 0;
+  font-family: var(--primitives-font-families-display), sans-serif;
+  font-size: var(--primitives-font-sizes-base);
+  font-weight: 700;
+  line-height: var(--primitives-line-heights-base);
+}
+
+.rp__partners-sidebar-title:focus {
+  outline: none;
+}
+
+.rp__partners-sidebar-meta {
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+  line-height: var(--primitives-line-heights-xs);
+  white-space: nowrap;
+}
+
+.rp__partners-sidebar-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rp__partners-sidebar-list > li + li {
+  border-top: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-subtle);
+}
+
+.rp__partners-sidebar-item {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: var(--primitives-padding-2);
+  padding: var(--primitives-padding-2) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+}
+
+.rp__partners-sidebar-item:hover .rp__partners-sidebar-name {
+  color: var(--semantic-text-ach-color-text-link);
+}
+
+.rp__partners-sidebar-item:focus-visible {
+  outline: var(--primitives-border-width-2) solid var(--semantic-text-ach-color-text-link);
+  outline-offset: 2px;
+  border-radius: var(--primitives-border-radius-xs);
+}
+
+.rp__partners-sidebar-avatar {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  place-items: center;
+  border-radius: var(--primitives-border-radius-infinite);
+  background: var(--semantic-bg-ach-color-bg-surface-secondary);
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-2xs);
+  font-weight: 600;
+}
+
+.rp__partners-sidebar-name {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  font-size: var(--primitives-font-sizes-xs);
+  font-weight: 500;
+  line-height: var(--primitives-line-heights-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rp__partners-sidebar-score {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: var(--primitives-padding-1);
+}
+
+.rp__partners-sidebar-num {
+  font-size: var(--primitives-font-sizes-xs);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.rp__partners-sidebar-muted {
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-2xs);
+}
+
 .rp__see-all {
   align-self: flex-start;
   padding: 0;
@@ -619,8 +945,16 @@ watch(activeId, async () => {
   padding-bottom: var(--primitives-padding-4);
 }
 
+.rp__topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--primitives-padding-2);
+  margin-bottom: var(--primitives-padding-2);
+}
+
 .rp__back {
   display: inline-flex;
+  align-self: flex-start;
   align-items: center;
   gap: var(--primitives-padding-1);
   margin-bottom: var(--primitives-padding-2);
@@ -636,8 +970,21 @@ watch(activeId, async () => {
   line-height: var(--primitives-line-heights-sm);
 }
 
+.rp__back--icon {
+  align-self: center;
+  justify-content: center;
+  width: var(--primitives-padding-7);
+  height: var(--primitives-padding-7);
+  margin-bottom: 0;
+  padding: 0;
+}
+
 .rp__back:hover {
   color: var(--semantic-text-ach-color-text-default);
+}
+
+.rp__back--icon:hover {
+  background: var(--semantic-bg-ach-color-bg-surface-hover);
 }
 
 .rp__back-icon,
@@ -664,9 +1011,8 @@ watch(activeId, async () => {
 
 .rp__logo {
   display: block;
-  height: 28px;
+  height: 20px;
   width: auto;
-  margin-bottom: var(--primitives-padding-1);
 }
 
 .rp__title {
@@ -1196,6 +1542,16 @@ watch(activeId, async () => {
 
 .rp__closing .rp__text {
   margin-bottom: var(--primitives-padding-2);
+}
+
+@container app-workspace (max-width: 880px) {
+  .rp__layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .rp__aside {
+    position: static;
+  }
 }
 
 @container app-workspace (max-width: 720px) {

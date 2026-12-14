@@ -6,6 +6,10 @@ import { bandMuted } from './shared'
 
 const props = withDefaults(defineProps<{
   title: string
+  /** Optional leading icon path from public/icons/ for top-level Breakdown layers. */
+  icon?: string
+  /** Visual tint for the icon badge. */
+  iconTone?: 'blue' | 'purple' | 'teal' | 'orange' | 'green'
   /** Second line under the title, such as the area a category belongs to. */
   meta?: string
   /** `null` means Risk Pulse had no data; it is never drawn as a low score. */
@@ -26,10 +30,27 @@ const marker = computed(() =>
 
 <template>
   <!-- Spans only, so the head can sit inside an accordion trigger button. -->
-  <span class="head" :class="{ 'head--no-bar': !bar || score === null, 'head--chip-start': chipStart }">
-    <span class="head__text">
-      <span class="head__title">{{ title }}</span>
-      <span v-if="meta" class="head__meta">{{ meta }}</span>
+  <span
+    class="head"
+    :class="{
+      'head--no-bar': !bar || score === null,
+      'head--chip-start': chipStart,
+      'head--with-icon': !!icon,
+    }"
+  >
+    <span class="head__text" :class="{ 'head__text--with-icon': !!icon }">
+      <span
+        v-if="icon"
+        class="head__icon-badge"
+        :class="iconTone ? `head__icon-badge--${iconTone}` : undefined"
+        aria-hidden="true"
+      >
+        <span class="head__icon" :style="{ '--head-icon': `url('${icon}')` }"></span>
+      </span>
+      <span class="head__text-copy">
+        <span class="head__title">{{ title }}</span>
+        <span v-if="meta" class="head__meta">{{ meta }}</span>
+      </span>
     </span>
     <template v-if="score !== null">
       <RiskBandChip class="head__chip" :score="score" />
@@ -84,6 +105,49 @@ const marker = computed(() =>
   grid-area: text;
   flex-direction: column;
   gap: var(--primitives-padding-1);
+}
+
+.head__text--with-icon {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--primitives-padding-3);
+}
+
+.head__text-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: var(--primitives-padding-1);
+}
+
+.head__icon-badge {
+  display: grid;
+  width: var(--primitives-padding-8);
+  height: var(--primitives-padding-8);
+  flex: 0 0 var(--primitives-padding-8);
+  place-items: center;
+  border: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-subtle);
+  border-radius: var(--primitives-border-radius-md);
+  background: var(--semantic-bg-ach-color-bg-surface-secondary);
+  color: var(--semantic-text-ach-color-text-default);
+}
+
+.head__icon {
+  display: block;
+  width: var(--primitives-padding-4);
+  height: var(--primitives-padding-4);
+  background: currentColor;
+  mask: var(--head-icon) center / contain no-repeat;
+  -webkit-mask: var(--head-icon) center / contain no-repeat;
+}
+
+.head--with-icon {
+  align-items: center;
+}
+
+.head--with-icon .head__chip,
+.head--with-icon .head__bar {
+  margin-top: 0;
 }
 
 .head__title {
