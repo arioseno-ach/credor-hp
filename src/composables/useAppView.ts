@@ -15,7 +15,7 @@ export type ApplyEntry =
   | { kind: 'invoice'; tabId: string; rowId: string }
   | { kind: 'partner'; partnerId: string }
   /** `resume` continues an in-progress personalisation: only the NPWP is on file so far. */
-  | { kind: 'product'; productId: string; resume?: boolean }
+  | { kind: 'product'; productId: string; resume?: boolean; onboarding?: boolean }
 
 export type AppView =
   | { name: 'home' }

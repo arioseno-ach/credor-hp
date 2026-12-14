@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
 import { Pagination } from '@/components/ui/pagination'
 import { useLenderRiskPulseConfig } from '@/lib/lender/risk-pulse-config'
+import { getLayerVisual } from '@/lib/risk-pulse/layer-visuals'
 import type { LenderRiskDatapointConfig } from '@/lib/lender/types'
 
 const { draftProfile, markDirty } = useLenderRiskPulseConfig()
@@ -305,7 +306,22 @@ function layerSharePct(dp: LenderRiskDatapointConfig): number {
                 </button>
               </td>
 
-              <td class="rp-dp__nowrap">{{ dp.layerName }}</td>
+              <td class="rp-dp__nowrap">
+                <span class="rp-dp__layer-cell">
+                  <span
+                    v-if="getLayerVisual(dp.layerName)"
+                    class="rp-dp__layer-badge"
+                    :class="`rp-dp__layer-badge--${getLayerVisual(dp.layerName)!.tone}`"
+                    aria-hidden="true"
+                  >
+                    <span
+                      class="rp-dp__layer-icon"
+                      :style="{ '--rp-dp-layer-icon': `url('${getLayerVisual(dp.layerName)!.icon}')` }"
+                    ></span>
+                  </span>
+                  <span>{{ dp.layerName }}</span>
+                </span>
+              </td>
 
               <td class="rp-dp__nowrap rp-dp__tabular rp-dp__cell-ref-weight">
                 {{ getLayerWeight(dp.layerName) }}
@@ -690,6 +706,33 @@ function layerSharePct(dp: LenderRiskDatapointConfig): number {
 
 .rp-dp__nowrap {
   white-space: nowrap;
+}
+
+.rp-dp__layer-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--primitives-padding-2);
+}
+
+.rp-dp__layer-badge {
+  display: inline-grid;
+  width: var(--primitives-padding-5);
+  height: var(--primitives-padding-5);
+  flex: 0 0 var(--primitives-padding-5);
+  place-items: center;
+  border: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-subtle);
+  border-radius: var(--primitives-border-radius-xs);
+  background: var(--semantic-bg-ach-color-bg-surface-secondary);
+  color: var(--semantic-text-ach-color-text-default);
+}
+
+.rp-dp__layer-icon {
+  display: block;
+  width: 12px;
+  height: 12px;
+  background: currentColor;
+  mask: var(--rp-dp-layer-icon) center / contain no-repeat;
+  -webkit-mask: var(--rp-dp-layer-icon) center / contain no-repeat;
 }
 
 .rp-dp__cell-ref-weight {

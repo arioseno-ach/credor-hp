@@ -18,6 +18,7 @@ import {
 } from '@/components/credor/financing-submit/requirements'
 import FinancingDocumentPreview from '@/components/credor/financing-submit/FinancingDocumentPreview.vue'
 import FinancingInvoiceEmptyState from '@/components/credor/financing-submit/FinancingInvoiceEmptyState.vue'
+import CredorFinancingOnboardingDialog from '@/components/credor/risk-pulse/CredorFinancingOnboardingDialog.vue'
 import { useAppView, type ApplyEntry } from '@/composables/useAppView'
 import { usePrototypeState } from '@/lib/prototype/usePrototypeState'
 import { formatRupiah } from '@/lib/loan-calculator'
@@ -33,6 +34,8 @@ const fileStage = computed(() =>
   props.entry.kind === 'product' && props.entry.resume ? 'default' : documentStage.value,
 )
 const { goHome, openApplication } = useAppView()
+
+const onboardingOpen = ref(props.entry.kind === 'product' && Boolean(props.entry.onboarding))
 
 /** Partners are buyers, so partner applications are AR. */
 const productKey = computed(() => {
@@ -336,6 +339,7 @@ onBeforeUnmount(() => {
 
 <template>
   <div class="apply">
+    <CredorFinancingOnboardingDialog v-model:open="onboardingOpen" />
     <div class="apply__container">
       <button type="button" class="apply__back" :disabled="submitting" @click="goHome()">
         <span class="apply__back-icon" aria-hidden="true"></span>
