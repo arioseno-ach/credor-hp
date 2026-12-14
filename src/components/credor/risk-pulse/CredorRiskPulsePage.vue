@@ -677,7 +677,7 @@ watch(activeId, async () => {
 }
 
 .rp--with-sidebar {
-  max-width: 1160px;
+  max-width: none;
 }
 
 .rp__layout {
