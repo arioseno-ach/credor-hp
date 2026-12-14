@@ -393,8 +393,8 @@ function handleAddCategory(layerName: string) {
                 >
                   <div class="rp-layers__dp-card">
                     <div class="rp-layers__dp-head">
-                      <span class="rp-layers__dp-th">Code</span>
                       <span class="rp-layers__dp-th">Datapoint</span>
+                      <span class="rp-layers__dp-th">Code</span>
                       <span class="rp-layers__dp-th">What is good</span>
                       <span class="rp-layers__dp-th">Weight</span>
                       <span class="rp-layers__dp-th">Status</span>
@@ -414,8 +414,6 @@ function handleAddCategory(layerName: string) {
                       :data-inactive="!dp.active ? 'true' : 'false'"
                     >
                       <div class="rp-layers__dp-row">
-                        <span class="rp-layers__dp-code rp-layers__tabular">{{ dp.code }}</span>
-
                         <button
                           type="button"
                           class="rp-layers__dp-name-btn"
@@ -424,6 +422,8 @@ function handleAddCategory(layerName: string) {
                         >
                           {{ dp.name }}
                         </button>
+
+                        <span class="rp-layers__dp-code rp-layers__tabular">{{ dp.code }}</span>
 
                         <span class="rp-layers__dp-good">
                           {{ dp.whatIsGood.startsWith('Best in the middle') ? 'Best in the middle' : dp.whatIsGood }}
@@ -959,7 +959,7 @@ function handleAddCategory(layerName: string) {
 
 .rp-layers__dp-head {
   display: grid;
-  grid-template-columns: 84px minmax(180px, 1.4fr) 136px 108px 76px;
+  grid-template-columns: minmax(180px, 1.4fr) 96px 136px 108px 76px;
   align-items: center;
   border-radius: var(--primitives-border-radius-sm);
   background: var(--semantic-bg-ach-color-bg-surface-secondary);
@@ -1004,7 +1004,7 @@ function handleAddCategory(layerName: string) {
 
 .rp-layers__dp-row {
   display: grid;
-  grid-template-columns: 84px minmax(180px, 1.4fr) 136px 108px 76px;
+  grid-template-columns: minmax(180px, 1.4fr) 96px 136px 108px 76px;
   align-items: center;
 }
 
@@ -1016,6 +1016,7 @@ function handleAddCategory(layerName: string) {
   padding: var(--primitives-padding-2) var(--primitives-padding-3);
   color: var(--semantic-text-ach-color-text-secondary);
   font-size: var(--primitives-font-sizes-xs);
+  white-space: nowrap;
 }
 
 .rp-layers__dp-name-btn {
@@ -1047,7 +1048,7 @@ function handleAddCategory(layerName: string) {
 
 .rp-layers__dp-def {
   margin: 0;
-  padding: 0 var(--primitives-padding-3) var(--primitives-padding-3) calc(84px + var(--primitives-padding-3));
+  padding: 0 var(--primitives-padding-3) var(--primitives-padding-3);
   color: var(--semantic-text-ach-color-text-secondary);
   font-size: var(--primitives-font-sizes-xs);
   line-height: var(--primitives-line-heights-sm);
