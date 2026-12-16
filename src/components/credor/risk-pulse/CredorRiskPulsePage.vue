@@ -6,7 +6,6 @@ import { verifiedCompany } from '@/components/credor/personalisation'
 import { useAppView } from '@/composables/useAppView'
 import { useSnackbar } from '@/composables/useSnackbar'
 import { usePrototypeState } from '@/lib/prototype/usePrototypeState'
-import { companyHealthCategories } from '@/lib/company-health'
 import {
   bottomCategories,
   coverage,
@@ -20,7 +19,6 @@ import {
   riskPulseMonths,
   riskPulseUpdatedAt,
   scoreBand,
-  scoreBandIndex,
   scoreDelta,
   topCategories,
   verdict,
@@ -130,7 +128,6 @@ const areas = computed(() => sortMacroToMicro(getAreas(report.value)))
 
 // Band index, not label: the loan simulator still names its bands in Bahasa.
 const band = computed(() => scoreBand(overall.value))
-const startingRate = computed(() => companyHealthCategories[scoreBandIndex(overall.value)].rate)
 
 /** Change against the month before; null for the oldest month. */
 const overallDelta = computed(() =>
@@ -607,49 +604,107 @@ watch(activeId, async () => {
           @how-it-works="partnerOnboardingOpen = true"
         />
 
-        <section class="rp__next-card" aria-labelledby="rp-next-title">
-          <div class="rp__next-brand-row">
-            <img
-              src="/logo/logo-credor-lockup-full-color-24px.svg"
-              alt="Credor"
-              class="rp__next-logo"
-            />
-            <span class="rp__next-eyebrow">Financing</span>
+        <section
+          class="rp__next-card"
+          aria-labelledby="rp-next-title"
+          @click="openApply({ kind: 'product', productId: 'ar', onboarding: true })"
+        >
+          <div class="rp__next-copy-wrap">
+            <div class="rp__next-brand-row">
+              <img
+                src="/logo/logo-credor-lockup-full-color-24px.svg"
+                alt="Credor"
+                class="rp__next-logo"
+              />
+              <span class="rp__next-eyebrow">Financing</span>
+            </div>
+
+            <div class="rp__next-copy">
+              <h2 id="rp-next-title" class="rp__next-title">Get up to 5 Billion Invoice financing</h2>
+              <p class="rp__next-sub">
+                Companies in the {{ band }} band may qualify for preferential Credor financing rates.
+              </p>
+            </div>
           </div>
 
-          <div class="rp__next-copy">
-            <h2 id="rp-next-title" class="rp__next-title">
-              Rates from <span class="rp__next-rate">{{ startingRate }}%</span> / mo
-            </h2>
-            <p class="rp__next-sub">
-              Companies in the {{ band }} band may qualify for preferential Credor financing rates.
-            </p>
+          <div class="rp__next-stage">
+            <div class="rp__next-shot" aria-hidden="true">
+              <div class="rp__next-macbar">
+                <span class="rp__next-dots">
+                  <span class="rp__next-dot rp__next-dot--red"></span>
+                  <span class="rp__next-dot rp__next-dot--yellow"></span>
+                  <span class="rp__next-dot rp__next-dot--green"></span>
+                </span>
+                <span class="rp__next-url">
+                  <span class="rp__next-url-lock"></span>
+                  <span>credor.achilles.id/financing</span>
+                </span>
+              </div>
+
+              <div class="rp__next-canvas">
+                <div class="rp__next-scaled">
+                  <div class="rp__next-mock-head">
+                    <span class="rp__next-mock-eyebrow">Credor · Financing solutions</span>
+                    <span class="rp__next-mock-limit">Up to Rp5B limit</span>
+                  </div>
+
+                  <div class="rp__next-mock-grid">
+                    <div class="rp__next-mock-card rp__next-mock-card--active">
+                      <div class="rp__next-mock-tag">
+                        <span class="rp__next-mock-dot"></span>
+                        <span>AR Financing</span>
+                      </div>
+                      <div class="rp__next-mock-row">
+                        <span class="rp__next-mock-avatar">SL</span>
+                        <div class="rp__next-mock-info">
+                          <span class="rp__next-mock-name">PT Sinar Logistik</span>
+                          <span class="rp__next-mock-amount">
+                            <strong>Rp120 jt</strong> unpaid invoice
+                          </span>
+                          <span class="rp__next-mock-meta">INV-0142 · due in 18 days</span>
+                          <span class="rp__next-mock-action">Get paid today</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div class="rp__next-mock-card">
+                      <div class="rp__next-mock-tag">
+                        <span class="rp__next-mock-dot"></span>
+                        <span>AP Financing</span>
+                      </div>
+                      <div class="rp__next-mock-row">
+                        <span class="rp__next-mock-avatar">MK</span>
+                        <div class="rp__next-mock-info">
+                          <span class="rp__next-mock-name">PT Mitra Kemasan</span>
+                          <span class="rp__next-mock-amount">
+                            <strong>Rp85 jt</strong> bill due
+                          </span>
+                          <span class="rp__next-mock-meta">Bill due in 12 days</span>
+                          <span class="rp__next-mock-action">Pay now, repay later</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="rp__next-stage-overlay">
+              <div class="rp__next-actions">
+                <Button
+                  type="button"
+                  size="small"
+                  class="rp__next-cta"
+                  @click.stop="openApply({ kind: 'product', productId: 'ar', onboarding: true })"
+                >
+                  Apply for financing
+                  <template #trailingIcon>
+                    <span class="rp__next-arrow" aria-hidden="true"></span>
+                  </template>
+                </Button>
+              </div>
+            </div>
           </div>
-
-          <ul class="rp__next-points">
-            <li class="rp__next-point">
-              <span class="rp__next-check" aria-hidden="true"></span>
-              <span>Invoice &amp; working capital financing</span>
-            </li>
-            <li class="rp__next-point">
-              <span class="rp__next-check" aria-hidden="true"></span>
-              <span>OJK-licensed lending partners</span>
-            </li>
-          </ul>
-
-          <Button
-            type="button"
-            size="default"
-            class="rp__next-cta"
-            @click="openApply({ kind: 'product', productId: 'ar', onboarding: true })"
-          >
-            Apply for financing
-          </Button>
-
-          <p class="rp__next-note">
-            This score is not a credit decision or a financing offer. Financing through Credor is provided by
-            OJK-licensed partners and is subject to their review.
-          </p>
         </section>
       </aside>
     </div>
@@ -705,19 +760,33 @@ watch(activeId, async () => {
 }
 
 .rp__next-card {
+  --rp-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--primitives-border-width-default) solid var(--component-card-border);
+  border-radius: var(--primitives-border-radius-lg);
+  cursor: pointer;
+  transition: box-shadow 0.2s var(--rp-ease);
+  background:
+    radial-gradient(
+      ellipse 110% 65% at 50% 88%,
+      var(--semantic-bg-info-ach-color-bg-info-surface) 0%,
+      transparent 74%
+    ),
+    var(--component-card-background);
+}
+
+.rp__next-card:hover,
+.rp__next-card:focus-within {
+  box-shadow: var(--semantic-elevation-ach-elevation-2);
+}
+
+.rp__next-copy-wrap {
   display: flex;
   flex-direction: column;
   gap: var(--primitives-padding-3);
   padding: var(--primitives-padding-4);
-  border: var(--primitives-border-width-default) solid var(--component-card-border);
-  border-radius: var(--primitives-border-radius-lg);
-  background:
-    radial-gradient(
-      ellipse 95% 75% at 88% 92%,
-      var(--semantic-bg-info-ach-color-bg-info-surface) 0%,
-      transparent 72%
-    ),
-    var(--component-card-background);
 }
 
 .rp__next-brand-row {
@@ -804,9 +873,266 @@ watch(activeId, async () => {
   -webkit-mask: url('/icons/ui-actions/check-circle.svg') center / contain no-repeat;
 }
 
-.rp__next-cta {
-  width: 100%;
+.rp__next-stage-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
   justify-content: center;
+  padding: var(--primitives-padding-4);
+  background: color-mix(in srgb, var(--component-card-background) 60%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s var(--rp-ease);
+}
+
+.rp__next-card:hover .rp__next-stage-overlay,
+.rp__next-card:focus-within .rp__next-stage-overlay {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.rp__next-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(4px);
+  transition: transform 0.2s var(--rp-ease);
+}
+
+.rp__next-card:hover .rp__next-actions,
+.rp__next-card:focus-within .rp__next-actions {
+  transform: translateY(0);
+}
+
+.rp__next-cta.ach-button--outlined.ach-button--color-neutral {
+  border-color: var(--component-card-border);
+  border-radius: var(--primitives-border-radius-infinite);
+  background: var(--component-card-background);
+}
+
+.rp__next-arrow {
+  display: block;
+  width: var(--component-button-size-small-icon-size);
+  height: var(--component-button-size-small-icon-size);
+  background: currentColor;
+  mask: url('/icons/ui-actions/arrow-forward.svg') center / contain no-repeat;
+  -webkit-mask: url('/icons/ui-actions/arrow-forward.svg') center / contain no-repeat;
+}
+
+.rp__next-stage {
+  position: relative;
+  min-width: 0;
+  min-height: 156px;
+}
+
+.rp__next-shot {
+  position: absolute;
+  top: var(--primitives-padding-1);
+  left: var(--primitives-padding-4);
+  right: calc(-1 * var(--primitives-padding-4));
+  bottom: calc(-1 * var(--primitives-padding-4));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: var(--primitives-border-width-default) solid var(--component-card-border);
+  border-radius: var(--primitives-border-radius-md) 0 0 0;
+  background: var(--component-card-background);
+  box-shadow: var(--semantic-elevation-ach-elevation-2);
+  transition: filter 0.2s var(--rp-ease);
+}
+
+.rp__next-card:hover .rp__next-shot,
+.rp__next-card:focus-within .rp__next-shot {
+  filter: blur(3px);
+}
+
+.rp__next-macbar {
+  display: flex;
+  align-items: center;
+  gap: var(--primitives-padding-3);
+  padding: 6px var(--primitives-padding-3);
+  border-bottom: var(--primitives-border-width-default) solid var(--component-card-border);
+  background: var(--semantic-bg-ach-color-bg-canvas);
+}
+
+.rp__next-dots {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 4px;
+}
+
+.rp__next-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--primitives-border-radius-infinite);
+}
+
+.rp__next-dot--red {
+  background: var(--component-risk-score-meter-low-strong);
+}
+
+.rp__next-dot--yellow {
+  background: var(--component-risk-score-meter-good-strong);
+}
+
+.rp__next-dot--green {
+  background: var(--component-risk-score-meter-excellent-strong);
+}
+
+.rp__next-url {
+  display: inline-flex;
+  flex: 0 1 184px;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  margin-left: var(--primitives-padding-2);
+  padding: 2px var(--primitives-padding-2);
+  border: var(--primitives-border-width-default) solid var(--component-card-border);
+  border-radius: var(--primitives-border-radius-sm);
+  background: var(--component-card-background);
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-2xs);
+  white-space: nowrap;
+}
+
+.rp__next-url-lock {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 9px;
+  background: currentColor;
+  mask: url('/icons/common-actions/lock.svg') center / contain no-repeat;
+  -webkit-mask: url('/icons/common-actions/lock.svg') center / contain no-repeat;
+}
+
+.rp__next-canvas {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+  padding: var(--primitives-padding-3) var(--primitives-padding-4);
+}
+
+.rp__next-scaled {
+  width: 600px;
+  display: flex;
+  flex-direction: column;
+  gap: var(--primitives-padding-3);
+  transform: scale(0.5);
+  transform-origin: top left;
+}
+
+.rp__next-mock-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.rp__next-mock-eyebrow {
+  color: var(--semantic-text-ach-color-text-link);
+  font-size: var(--primitives-font-sizes-2xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rp__next-mock-limit {
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.rp__next-mock-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--primitives-padding-3);
+}
+
+.rp__next-mock-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--primitives-padding-2);
+  padding: var(--primitives-padding-3);
+  border: var(--primitives-border-width-default) solid var(--component-card-border);
+  border-radius: var(--primitives-border-radius-md);
+  background: var(--component-card-background);
+}
+
+.rp__next-mock-card--active {
+  box-shadow: var(--semantic-elevation-ach-elevation-1);
+}
+
+.rp__next-mock-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-2xs);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.rp__next-mock-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--primitives-border-radius-infinite);
+  background: var(--semantic-text-ach-color-text-link);
+}
+
+.rp__next-mock-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--primitives-padding-3);
+}
+
+.rp__next-mock-avatar {
+  display: grid;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  place-items: center;
+  border: var(--primitives-border-width-default) solid var(--component-card-border);
+  border-radius: var(--primitives-border-radius-infinite);
+  background: var(--semantic-bg-ach-color-bg-canvas);
+  color: var(--semantic-text-ach-color-text-default);
+  font-size: var(--primitives-font-sizes-xs);
+  font-weight: 700;
+}
+
+.rp__next-mock-info {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rp__next-mock-name {
+  color: var(--semantic-text-ach-color-text-default);
+  font-size: var(--primitives-font-sizes-sm);
+  font-weight: 600;
+}
+
+.rp__next-mock-amount {
+  color: var(--semantic-text-ach-color-text-default);
+  font-size: var(--primitives-font-sizes-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.rp__next-mock-meta {
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+}
+
+.rp__next-mock-action {
+  margin-top: 2px;
+  color: var(--semantic-text-ach-color-text-link);
+  font-size: var(--primitives-font-sizes-xs);
+  font-weight: 600;
 }
 
 .rp__next-note {
