@@ -50,7 +50,7 @@ export const documentCategories: DocumentCategory[] = [
       { id: 'deed-amendment', label: 'Deed of amendment', fileName: 'Akta_Perubahan_No1_2024.pdf', optional: true, onFileFrom: 'personalising' },
       { id: 'sk-establishment', label: 'Ministry of Law decree, establishment', fileName: 'SK_Kemenkumham_Pendirian.pdf', onFileFrom: 'personalising' },
       { id: 'sk-amendment', label: 'Ministry of Law decree, amendment', fileName: 'SK_Kemenkumham_Perubahan.pdf', onFileFrom: 'personalising' },
-      { id: 'npwp-company', label: 'Company NPWP', fileName: 'NPWP_Perusahaan.jpg', onFileFrom: 'default' },
+      { id: 'npwp-company', label: 'Company NPWP', fileName: 'NPWP_Perusahaan.jpg', onFileFrom: 'personalising' },
     ],
   },
   {

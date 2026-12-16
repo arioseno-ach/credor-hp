@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Button } from '@/components/ui/button'
-import { usePersonalisationDrawer } from '@/composables/usePersonalisationDrawer'
+import { useAppView } from '@/composables/useAppView'
 import CredorFinancingOfferCard from '@/components/credor/CredorFinancingOfferCard.vue'
 import {
   financingOffers,
   type FinancingCardPosition,
 } from '@/components/credor/financing-offers'
 
-const { open: openPersonalisation } = usePersonalisationDrawer()
+const { openApply } = useAppView()
+
+function startFinancing() {
+  openApply({ kind: 'product', productId: 'ar', fromBanner: true })
+}
 
 const activeIndex = ref(0)
 const isPlaying = ref(!window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -87,7 +91,7 @@ function onFocusOut(event: FocusEvent) {
       <button
         type="button"
         class="credor-financing-banner__cta"
-        @click="openPersonalisation()"
+        @click="startFinancing()"
       >
         Get Financing Solution Now
         <span class="credor-financing-banner__cta-arrow" aria-hidden="true"></span>

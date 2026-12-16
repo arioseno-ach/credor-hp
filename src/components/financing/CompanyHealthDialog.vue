@@ -8,10 +8,10 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog'
 import { useCompanyHealthDialog } from '@/composables/useCompanyHealthDialog'
-import { usePersonalisationDrawer } from '@/composables/usePersonalisationDrawer'
+import { useDjpConnection } from '@/composables/useDjpConnection'
 
 const { isOpen, close } = useCompanyHealthDialog()
-const { open: openPersonalisation } = usePersonalisationDrawer()
+const { openDrawer: openDjpDrawer } = useDjpConnection()
 
 const dialogStyle: StyleValue = {
   width: 'min(calc(100% - 2rem), 1192px)',
@@ -28,7 +28,7 @@ const benefits = [
 
 function startHealthCheck() {
   close()
-  openPersonalisation()
+  openDjpDrawer('risk-pulse')
 }
 </script>
 

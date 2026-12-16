@@ -1,7 +1,5 @@
 import { computed, nextTick, ref } from 'vue'
-import { usePersonalisationDrawer } from '@/composables/usePersonalisationDrawer'
 import type { LenderSettingsSection } from '@/lib/lender/types'
-import { usePrototypeState } from '@/lib/prototype/usePrototypeState'
 
 export type { LenderSettingsSection }
 export type PortalId = 'achilles' | 'lender'
@@ -15,7 +13,7 @@ export type ApplyEntry =
   | { kind: 'invoice'; tabId: string; rowId: string }
   | { kind: 'partner'; partnerId: string }
   /** `resume` continues an in-progress personalisation: only the NPWP is on file so far. */
-  | { kind: 'product'; productId: string; resume?: boolean; onboarding?: boolean }
+  | { kind: 'product'; productId: string; resume?: boolean; onboarding?: boolean; fromBanner?: boolean }
 
 export type AppView =
   | { name: 'home' }
@@ -196,16 +194,9 @@ function clearLenderHash() {
 
 /** Prototype-level navigation between the homepage, borrower flows, and the Lender Portal. */
 export function useAppView() {
-  const { state } = usePrototypeState()
-  const { open: openPersonalisation } = usePersonalisationDrawer()
-
-  /** Full-page application, started from a transactions row, a partner, a product card or search.
-   *  Before personalisation, a product (general loan) goes through the NPWP and Coretax drawer first. */
+  /** Full-page application, started from a transactions row, a partner, a product card, banner, or search.
+   *  CredorFinancingApply routes to Task Hub if DJP is not connected, or directly to Documents if DJP is connected. */
   function openApply(entry: ApplyEntry) {
-    if (entry.kind === 'product' && state.stage === 'default') {
-      openPersonalisation(() => openApply(entry))
-      return
-    }
     clearLenderHash()
     view.value = { name: 'apply', entry }
     window.scrollTo({ top: 0 })

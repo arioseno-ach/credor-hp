@@ -4,6 +4,7 @@ import { prototypeScenarios } from '@/lib/prototype/scenarios'
 import { usePrototypeState } from '@/lib/prototype/usePrototypeState'
 import { usePartnerAccess } from '@/composables/usePartnerAccess'
 import { useAppView } from '@/composables/useAppView'
+import { triggerDemoFill } from '@/composables/useDemoFill'
 import type { PrototypeStage, RiskPulseView } from '@/lib/prototype/types'
 
 const {
@@ -130,6 +131,16 @@ const activeStageLabel = computed(
           />
           <span>Dokumen terisi</span>
         </label>
+      </div>
+
+      <div class="scenario-bar__actions">
+        <button
+          type="button"
+          class="scenario-bar__fill-btn"
+          @click="triggerDemoFill()"
+        >
+          Fill document
+        </button>
       </div>
 
       <div class="scenario-bar__risk">
@@ -327,6 +338,34 @@ const activeStageLabel = computed(
   font-size: var(--primitives-font-sizes-2xs);
   font-weight: 500;
   white-space: nowrap;
+}
+
+.scenario-bar__actions {
+  display: flex;
+  gap: var(--primitives-padding-2);
+}
+
+.scenario-bar__fill-btn {
+  width: 100%;
+  padding: var(--primitives-padding-2) var(--primitives-padding-3);
+  border: var(--primitives-border-width-default) solid var(--component-button-outlined-neutral-border);
+  border-radius: var(--primitives-border-radius-sm);
+  background: var(--component-button-outlined-neutral-bg);
+  color: var(--component-button-outlined-neutral-text);
+  cursor: pointer;
+  font-family: inherit;
+  font-size: var(--primitives-font-sizes-xs);
+  font-weight: 600;
+  line-height: var(--primitives-line-heights-xs);
+}
+
+.scenario-bar__fill-btn:hover {
+  background: var(--component-button-outlined-neutral-bg-hover);
+}
+
+.scenario-bar__fill-btn:focus-visible {
+  outline: var(--primitives-border-width-2) solid var(--semantic-text-ach-color-text-link);
+  outline-offset: var(--primitives-border-width-2);
 }
 
 .sr-only {
