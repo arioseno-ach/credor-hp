@@ -9,12 +9,21 @@ import { formatNpwp } from './partner-access'
 const props = defineProps<{
   /** Where focus goes once the revoked row is gone. */
   returnFocusId: string
+  query?: string
 }>()
 
 const { received, revokeReceived } = usePartnerAccess()
 
 // Companies the signed-in company accepted and still shares its report with.
-const granted = computed(() => received.value.filter((item) => item.status === 'accepted'))
+const granted = computed(() => {
+  const q = (props.query ?? '').trim().toLowerCase()
+  const digits = q.replace(/\D/g, '')
+  return received.value.filter(
+    (item) =>
+      item.status === 'accepted' &&
+      (!q || item.name.toLowerCase().includes(q) || (digits && item.npwp.replace(/\D/g, '').includes(digits))),
+  )
+})
 
 const confirmOpen = ref(false)
 const target = ref<(typeof granted.value)[number] | null>(null)
@@ -84,7 +93,7 @@ function restoreFocus(event: Event) {
       <span>1-{{ granted.length }} of {{ granted.length }} {{ granted.length === 1 ? 'result' : 'results' }}</span>
     </div>
   </div>
-  <p v-else class="ptable__empty">You are not sharing your Company Health report with any company.</p>
+  <p v-else class="ptable__empty">{{ query ? 'No company matches your search.' : 'You are not sharing your Company Health report with any company.' }}</p>
 
   <Dialog v-model:open="confirmOpen">
     <DialogContent v-if="target" :show-close="false" @close-auto-focus="restoreFocus">

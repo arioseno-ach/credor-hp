@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { usePartnerAccess } from '@/composables/usePartnerAccess'
 import { useSegmentedIndicator } from '@/composables/useSegmentedIndicator'
 import { useSnackbar } from '@/composables/useSnackbar'
@@ -76,6 +77,17 @@ function moveTab(step: number) {
 }
 
 const lookupOpen = ref(false)
+
+// One search box filters whichever list is open, by company name or NPWP digits.
+const query = ref('')
+const filteredPartners = computed(() => {
+  const q = query.value.trim().toLowerCase()
+  const digits = q.replace(/\D/g, '')
+  if (!q) return partners.value
+  return partners.value.filter(
+    (partner) => partner.name.toLowerCase().includes(q) || (digits && partner.npwp.replace(/\D/g, '').includes(digits)),
+  )
+})
 const lookupButton = ref<HTMLElement | null>(null)
 
 function openLookup(event: MouseEvent) {
@@ -98,6 +110,11 @@ async function focusRequested(id: string) {
   await nextTick()
   const row = document.getElementById(`rp-portfolio-${id}`)
   ;(row?.querySelector<HTMLElement>('.ptable__actions button') ?? row)?.focus()
+}
+
+// Prototype: no live support channel yet, so confirm the request instead of leaving the click silent.
+function contactUs() {
+  show({ variant: 'neutral', title: 'Our team will contact you', description: 'We will reach out to your registered email shortly.' })
 }
 
 async function answerRequests() {
@@ -134,6 +151,16 @@ async function handleOnboardingBrowse() {
             @click="onboardingOpen = true"
           >
             How it works
+          </Button>
+          <Button
+            variant="outline"
+            color="neutral"
+            size="small"
+            type="button"
+            class="pp__lookup"
+            @click="contactUs"
+          >
+            Contact us
           </Button>
           <Button
             variant="outline"
@@ -191,16 +218,27 @@ async function handleOnboardingBrowse() {
             </span>
           </button>
         </div>
+        <div class="pp__search">
+          <span class="pp__search-icon" aria-hidden="true"></span>
+          <Input
+            v-model="query"
+            type="search"
+            class="pp__search-input"
+            placeholder="Search company or NPWP"
+            aria-label="Search company or NPWP"
+          />
+        </div>
       </div>
 
       <div id="pp-panel" class="pp__panel" role="tabpanel" tabindex="0" :aria-labelledby="`pp-tab-${tab}`">
+        <p v-if="tab === 'portfolio' && !filteredPartners.length" class="pp__no-match">No company matches your search.</p>
         <RiskPartnerPortfolio
-          v-if="tab === 'portfolio'"
-          :partners="partners"
+          v-else-if="tab === 'portfolio'"
+          :partners="filteredPartners"
           id-prefix="rp-portfolio"
         />
-        <RiskConsentRequests v-else-if="tab === 'requests'" />
-        <RiskAccessGranted v-else return-focus-id="pp-tab-granted" />
+        <RiskConsentRequests v-else-if="tab === 'requests'" :query="query" />
+        <RiskAccessGranted v-else return-focus-id="pp-tab-granted" :query="query" />
       </div>
     </section>
 
@@ -312,7 +350,54 @@ async function handleOnboardingBrowse() {
 
 .pp__toolbar {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--primitives-padding-4);
   border-bottom: var(--primitives-border-width-default) solid var(--component-tabs-line-border);
+}
+
+.pp__search {
+  position: relative;
+  width: 260px;
+  flex: none;
+  padding-bottom: var(--primitives-padding-2);
+}
+
+.pp__search-input {
+  height: 32px;
+  padding-left: var(--primitives-padding-8);
+  border-radius: var(--primitives-border-radius-infinite);
+}
+
+.pp__search-icon {
+  position: absolute;
+  top: 8px;
+  left: var(--primitives-padding-3);
+  width: 16px;
+  height: 16px;
+  background: var(--semantic-text-ach-color-text-secondary);
+  mask: url('/icons/ui-actions/search.svg') center / contain no-repeat;
+  -webkit-mask: url('/icons/ui-actions/search.svg') center / contain no-repeat;
+  pointer-events: none;
+}
+
+.pp__no-match {
+  margin: 0;
+  padding: var(--primitives-padding-8) 0;
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-sm);
+  text-align: center;
+}
+
+@media (max-width: 640px) {
+  .pp__toolbar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .pp__search {
+    width: 100%;
+  }
 }
 
 /* Line tabs, the same recipe as the Company Health section nav. */

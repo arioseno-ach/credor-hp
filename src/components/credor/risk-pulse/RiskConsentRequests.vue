@@ -1,14 +1,24 @@
 <script setup lang="ts">
 import { Button } from '@/components/ui/button'
-import { useAppView } from '@/composables/useAppView'
+import { computed, ref } from 'vue'
 import { usePartnerAccess } from '@/composables/usePartnerAccess'
 import RiskConsentCode from './RiskConsentCode.vue'
+import RiskReceivedConsentDialog from './RiskReceivedConsentDialog.vue'
 import RiskStatusPill from './RiskStatusPill.vue'
 import { formatNpwp } from './partner-access'
 
-// Requests other companies sent to the signed-in company; reviewing opens the same Consent Request page as an external link.
-const { received } = usePartnerAccess()
-const { openReceivedConsent } = useAppView()
+// Requests other companies sent to the signed-in company; reviewing opens a dialog in place (DJP is already connected).
+const props = defineProps<{ query?: string }>()
+const { received: allReceived } = usePartnerAccess()
+const received = computed(() => {
+  const q = (props.query ?? '').trim().toLowerCase()
+  const digits = q.replace(/\D/g, '')
+  if (!q) return allReceived.value
+  return allReceived.value.filter(
+    (item) => item.name.toLowerCase().includes(q) || (digits && item.npwp.replace(/\D/g, '').includes(digits)),
+  )
+})
+const reviewId = ref<string | null>(null)
 
 const status = {
   pending: { tone: 'warning', label: 'Needs your reply' },
@@ -50,7 +60,7 @@ const status = {
               size="small"
               type="button"
               :aria-label="`Review request from ${item.name}`"
-              @click="openReceivedConsent(item.id)"
+              @click="reviewId = item.id"
             >
               Review
             </Button>
@@ -62,7 +72,8 @@ const status = {
       <span>1-{{ received.length }} of {{ received.length }} {{ received.length === 1 ? 'result' : 'results' }}</span>
     </div>
   </div>
-  <p v-else class="ptable__empty">No company has asked to see your report yet.</p>
+  <p v-else class="ptable__empty">{{ query ? 'No request matches your search.' : 'No company has asked to see your report yet.' }}</p>
+  <RiskReceivedConsentDialog :request-id="reviewId" @close="reviewId = null" />
 </template>
 
 <style scoped src="./partner-table.css"></style>

@@ -31,7 +31,12 @@ const marqueePartners = computed(() =>
 </script>
 
 <template>
-  <section class="pb" :class="{ 'pb--compact': compact }" :aria-labelledby="headingId">
+  <section
+    class="pb"
+    :class="{ 'pb--compact': compact }"
+    :aria-labelledby="headingId"
+    @click="compact && emit('explore')"
+  >
     <div class="pb__copy">
       <div class="pb__brand-row">
         <img src="/logo/logo-riskpulse.svg" alt="" aria-hidden="true" class="pb__brand-logo" />
@@ -63,14 +68,14 @@ const marqueePartners = computed(() =>
         </div>
       </div>
 
-      <div class="pb__actions">
+      <div v-if="!compact" class="pb__actions">
         <Button
           type="button"
           variant="outline"
           color="neutral"
           size="small"
           class="pb__explore-btn"
-          @click="emit('explore')"
+          @click.stop="emit('explore')"
         >
           Explore partners
           <template #trailingIcon>
@@ -82,7 +87,7 @@ const marqueePartners = computed(() =>
           variant="link"
           size="small"
           class="pb__link-btn"
-          @click="emit('howItWorks')"
+          @click.stop="emit('howItWorks')"
         >
           How it works
         </Button>
@@ -90,8 +95,8 @@ const marqueePartners = computed(() =>
     </div>
 
     <!-- Cropped Shared Partner Report preview (static, masked company identity) -->
-    <div class="pb__stage" aria-hidden="true">
-      <div class="pb-shot">
+    <div class="pb__stage">
+      <div class="pb-shot" aria-hidden="true">
         <div class="pb-shot__macbar">
           <span class="pb-shot__dots">
             <span class="pb-shot__dot pb-shot__dot--red"></span>
@@ -142,6 +147,31 @@ const marqueePartners = computed(() =>
               </div>
             </div>
           </div>
+        </div>
+      </div>
+
+      <div v-if="compact" class="pb__stage-overlay">
+        <div class="pb__actions">
+          <Button
+            type="button"
+            size="small"
+            class="pb__explore-btn"
+            @click.stop="emit('explore')"
+          >
+            Explore partners
+            <template #trailingIcon>
+              <span class="pb__arrow" aria-hidden="true"></span>
+            </template>
+          </Button>
+          <Button
+            type="button"
+            variant="link"
+            size="small"
+            class="pb__link-btn"
+            @click.stop="emit('howItWorks')"
+          >
+            How it works
+          </Button>
         </div>
       </div>
     </div>
@@ -595,6 +625,8 @@ const marqueePartners = computed(() =>
 .pb--compact {
   grid-template-columns: minmax(0, 1fr);
   gap: 0;
+  cursor: pointer;
+  transition: box-shadow 0.2s var(--pb-ease);
   background:
     radial-gradient(
       ellipse 110% 65% at 50% 88%,
@@ -602,6 +634,54 @@ const marqueePartners = computed(() =>
       transparent 74%
     ),
     var(--component-card-background);
+}
+
+.pb--compact:hover,
+.pb--compact:focus-within {
+  box-shadow: var(--semantic-elevation-ach-elevation-2);
+}
+
+.pb--compact .pb__stage-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--primitives-padding-4);
+  background: color-mix(in srgb, var(--component-card-background) 60%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s var(--pb-ease);
+}
+
+.pb--compact .pb-shot {
+  transition: filter 0.2s var(--pb-ease);
+}
+
+.pb--compact:hover .pb-shot,
+.pb--compact:focus-within .pb-shot {
+  filter: blur(3px);
+}
+
+.pb--compact .pb__actions {
+  justify-content: center;
+  gap: var(--primitives-padding-2);
+  transform: translateY(4px);
+  transition: transform 0.2s var(--pb-ease);
+}
+
+.pb--compact:hover .pb__stage-overlay,
+.pb--compact:focus-within .pb__stage-overlay {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.pb--compact:hover .pb__actions,
+.pb--compact:focus-within .pb__actions {
+  transform: translateY(0);
 }
 
 .pb--compact .pb__copy {
@@ -612,10 +692,6 @@ const marqueePartners = computed(() =>
 .pb--compact .pb__title {
   font-size: var(--primitives-font-sizes-base);
   line-height: var(--primitives-line-heights-base);
-}
-
-.pb--compact .pb__actions {
-  gap: var(--primitives-padding-2);
 }
 
 .pb--compact .pb__stage {
