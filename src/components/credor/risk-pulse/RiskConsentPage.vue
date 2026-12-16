@@ -369,9 +369,6 @@ onMounted(() => heading.value?.focus({ preventScroll: true }))
     <header class="cp__bar">
       <div class="cp__bar-brand">
         <img src="/logo/logo-achilles-wordmark-black-24px.svg" alt="Achilles" class="cp__logo">
-        <span class="cp__bar-product">
-          <img src="/logo/logo-riskpulse.svg" alt="Credor RiskPulse" class="cp__product-logo">
-        </span>
         <span class="cp__bar-label">Consent request</span>
       </div>
       <button v-if="received" type="button" class="cp__back" @click="returnToPartners">
