@@ -4,6 +4,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Button } from '@/components/ui/button'
 import { verifiedCompany } from '@/components/credor/personalisation'
 import { useAppView } from '@/composables/useAppView'
+import { useDjpConnection } from '@/composables/useDjpConnection'
 import { useSnackbar } from '@/composables/useSnackbar'
 import { usePrototypeState } from '@/lib/prototype/usePrototypeState'
 import {
@@ -43,6 +44,7 @@ import RiskScoreHead from './RiskScoreHead.vue'
 const props = defineProps<{ partnerId?: string }>()
 
 const { goHome, openApply, openPartnerReport, openPartners } = useAppView()
+const { openDrawer: openDjpDrawer } = useDjpConnection()
 const { show } = useSnackbar()
 const { state: prototype, setRiskPulse } = usePrototypeState()
 
@@ -427,7 +429,7 @@ watch(activeId, async () => {
         <h2 id="rp-verdict-title" class="rp__headline" tabindex="-1">{{ verdictCopy.headline }}</h2>
         <p class="rp__text">{{ verdictCopy.body }}</p>
         <div v-if="view === 'empty'">
-          <Button type="button" @click="openApply({ kind: 'product', productId: 'ar' })">Connect tax data</Button>
+          <Button type="button" @click="openDjpDrawer('risk-pulse')">Connect tax data</Button>
         </div>
         <div v-else-if="view === 'error'">
           <Button type="button" variant="outline" color="neutral" @click="setRiskPulse('ready')">Try again</Button>

@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
-import { Timeline, type TimelineItem } from '@/components/ui/timeline'
 import { credorTransactionTabs, type CredorTransaction } from '@/components/credor/transactions'
 import { credorPartners } from '@/components/credor/partners'
-import { verifiedCompany } from '@/components/credor/personalisation'
+import {
+  emptyCoretaxCredentials,
+  verifiedCompany,
+  type CoretaxCredentials,
+} from '@/components/credor/personalisation'
 import {
   bankAccounts,
   consentItems,
@@ -17,9 +19,16 @@ import {
   type DocumentItem,
 } from '@/components/credor/financing-submit/requirements'
 import FinancingDocumentPreview from '@/components/credor/financing-submit/FinancingDocumentPreview.vue'
-import FinancingInvoiceEmptyState from '@/components/credor/financing-submit/FinancingInvoiceEmptyState.vue'
+import FinancingDocumentStep from '@/components/credor/financing-apply/FinancingDocumentStep.vue'
+import FinancingTaskHub from '@/components/credor/financing-apply/FinancingTaskHub.vue'
+import DjpConnectCard from '@/components/credor/djp/DjpConnectCard.vue'
+import DjpLoginDialog from '@/components/credor/djp/DjpLoginDialog.vue'
+import PersonalisationCoretaxStep from '@/components/personalisation/PersonalisationCoretaxStep.vue'
+import PersonalisationVerifyStep from '@/components/personalisation/PersonalisationVerifyStep.vue'
 import CredorFinancingOnboardingDialog from '@/components/credor/risk-pulse/CredorFinancingOnboardingDialog.vue'
 import { useAppView, type ApplyEntry } from '@/composables/useAppView'
+import { useDemoFill } from '@/composables/useDemoFill'
+import { useDjpConnection } from '@/composables/useDjpConnection'
 import { usePrototypeState } from '@/lib/prototype/usePrototypeState'
 import { formatRupiah } from '@/lib/loan-calculator'
 
@@ -27,15 +36,35 @@ const props = defineProps<{
   entry: ApplyEntry
 }>()
 
-const { state, documentStage, submitApplication, transactionRows } = usePrototypeState()
+const { state, documentStage, submitApplication } = usePrototypeState()
+const { goHome, openApplication } = useAppView()
+const djp = useDjpConnection()
 
 /** Resuming personalisation starts from the Default documents, even with prefilled documents on. */
 const fileStage = computed(() =>
   props.entry.kind === 'product' && props.entry.resume ? 'default' : documentStage.value,
 )
-const { goHome, openApplication } = useAppView()
 
 const onboardingOpen = ref(props.entry.kind === 'product' && Boolean(props.entry.onboarding))
+const isDjpConnected = computed(
+  () => djp.status.value === 'connected' || state.stage !== 'default',
+)
+
+/** When DJP is already connected, go straight to documents so the user can review or update files.
+ *  Otherwise start on the parallel Task Hub (Connect DJP Online + Upload documents in any order). */
+const startedConnected = isDjpConnected.value
+const directDocumentMode = ref(startedConnected)
+const mode = ref<'hub' | 'djp' | 'documents'>(
+  startedConnected ? 'documents' : 'hub',
+)
+const navDirection = ref<'forward' | 'back'>('forward')
+const screenKey = computed(() =>
+  mode.value === 'djp'
+    ? manualOpen.value
+      ? `djp-manual-${manualStep.value}`
+      : 'djp-card'
+    : mode.value,
+)
 
 /** Partners are buyers, so partner applications are AR. */
 const productKey = computed(() => {
@@ -52,149 +81,94 @@ const tab = computed(
   () => credorTransactionTabs.find((item) => item.id === tabId.value) ?? credorTransactionTabs[0],
 )
 const product = computed(() => financingProducts[productKey.value] ?? financingProducts.sales)
+const showProductContext = computed(
+  () => props.entry.kind === 'product' && !props.entry.fromBanner,
+)
+const productContextMeta = computed(() => {
+  if (productKey.value === 'purchases') {
+    return 'Purchase invoice financing · Pay suppliers before due date · Up to Rp5 billion'
+  }
+  if (productKey.value === 'short-term') {
+    return 'Short-term working capital · Flexible tenor · OJK-licensed partners'
+  }
+  return 'Sales invoice financing · Up to Rp5 billion · Rates from 1% per month'
+})
 const partner = computed(() =>
   props.entry.kind === 'partner'
     ? (credorPartners.find((item) => item.id === (props.entry as { partnerId: string }).partnerId) ?? null)
     : null,
 )
-const itemName = computed(() => tab.value.itemLabel.replace(/s$/, ''))
-const categories = computed(() => documentCategoriesFor(productKey.value))
-
-/** Invoices the user can pick: the partner's own, or every open one in the tab for a product card. */
-const candidates = computed<CredorTransaction[]>(() => {
-  const submitted = state.data.submittedInvoiceIds ?? []
-  const rows = partner.value ? partner.value.invoices : transactionRows(tab.value)
-  return rows
-    .filter((row) => !submitted.includes(row.id))
-    .sort((a, b) => a.dueOn.localeCompare(b.dueOn))
-})
-
-/** One invoice per application. Fixed from a table row; picked or skipped otherwise. */
-const selectedId = ref<string | null>(props.entry.kind === 'invoice' ? props.entry.rowId : null)
-const addLater = ref(false)
 const selectedInvoice = computed<CredorTransaction | null>(() => {
-  if (props.entry.kind === 'invoice') return tab.value.rows.find((row) => row.id === selectedId.value) ?? null
-  return candidates.value.find((row) => row.id === selectedId.value) ?? null
-})
-
-/** For now the invoice is added after submitting, from the detail page (filtered to the partner
- *  for partner applications). Set to true to bring the in-form pick back. */
-const INVOICE_STEP_IN_FORM = false
-
-/** Partner picks first, since the partner already narrows the list. Product cards pick last,
- *  as in the staging checkout. A table row needs no picking. */
-const invoiceStepPosition = computed<'start' | 'end' | null>(() => {
-  if (!INVOICE_STEP_IN_FORM) return null
-  if (props.entry.kind === 'partner') return 'start'
-  if (props.entry.kind === 'product') return 'end'
+  if (props.entry.kind === 'invoice') {
+    return tab.value.rows.find((row) => row.id === (props.entry as { rowId: string }).rowId) ?? null
+  }
   return null
 })
+const categories = computed(() => documentCategoriesFor(productKey.value))
 
+// Document upload state
 const uploadedIds = ref<string[]>([])
 const uploadingId = ref<string | null>(null)
 const replacedFiles = ref<Record<string, string>>({})
 const replacingId = ref<string | null>(null)
+const activeCategoryId = ref<string>(categories.value[0]?.id ?? 'company')
+const preview = ref<{ label: string; fileName: string; trigger: HTMLElement | null } | null>(null)
+const previewOpen = ref(false)
+
+// DJP modal + manual fallback state
+const djpDialogOpen = ref(false)
+const djpDialogPhase = ref<'signin' | 'code' | 'progress'>('signin')
+const manualOpen = ref(false)
+const manualStep = ref<'verify' | 'coretax'>('verify')
+const npwp = ref('')
+const verifying = ref(false)
+const verified = ref(false)
+const manualConsent = ref(false)
+const credentials = ref<CoretaxCredentials>(emptyCoretaxCredentials())
+
+// Disbursement & submit state
 const bankId = ref<string | null>(fileStage.value === 'complete' ? bankAccounts[0].id : null)
 const consents = ref<string[]>([])
 const submitting = ref(false)
-const preview = ref<{ label: string; fileName: string; trigger: HTMLElement | null } | null>(null)
-const previewOpen = ref(false)
+
 let uploadTimer: number | undefined
 let replaceTimer: number | undefined
 let submitTimer: number | undefined
 
 const isReady = (item: DocumentItem) =>
   isOnFile(item, fileStage.value) || uploadedIds.value.includes(item.id)
+const fileNameFor = (item: DocumentItem) => replacedFiles.value[item.id] ?? item.fileName
 
-interface ApplyStep {
-  id: string
-  label: string
-  kind: 'documents' | 'bank' | 'invoice'
-  total: number
-  readyCount: number
-  complete: boolean
-}
-
-const steps = computed<ApplyStep[]>(() => {
-  const invoiceStep: ApplyStep = {
-    id: 'invoice',
-    label: tab.value.itemLabel === 'bills' ? 'Select bill' : 'Select invoice',
-    kind: 'invoice',
-    total: 0,
-    readyCount: 0,
-    complete: selectedId.value !== null || addLater.value,
-  }
-  const documentSteps: ApplyStep[] = categories.value.map((category) => ({
-    id: category.id,
-    label: category.label,
-    kind: 'documents',
-    total: category.items.length,
-    readyCount: category.items.filter(isReady).length,
-    complete: category.items.every((item) => item.optional || isReady(item)),
-  }))
-  const bankStep: ApplyStep = {
-    id: 'bank',
-    label: 'Disbursement account',
-    kind: 'bank',
-    total: 0,
-    readyCount: 0,
-    complete: bankId.value !== null && consents.value.length === consentItems.length,
-  }
-  return [
-    ...(invoiceStepPosition.value === 'start' ? [invoiceStep] : []),
-    ...documentSteps,
-    bankStep,
-    ...(invoiceStepPosition.value === 'end' ? [invoiceStep] : []),
-  ]
-})
-
-/** Prefilled demos start at the first step so the user can click through every step.
- *  Otherwise open on the first step that still needs work, like staging does. */
-const stepIndex = ref(
-  state.prefilledDocuments ? 0 : Math.max(0, steps.value.findIndex((step) => !step.complete)),
+const isDisbursementComplete = computed(
+  () => bankId.value !== null && consents.value.length === consentItems.length,
 )
-const step = computed(() => steps.value[stepIndex.value])
-const category = computed(() => categories.value.find((item) => item.id === step.value.id) ?? null)
-const isLastStep = computed(() => stepIndex.value === steps.value.length - 1)
-const progress = computed(() =>
-  Math.round((steps.value.filter((item) => item.complete).length / steps.value.length) * 100),
-)
-
-const timelineItems = computed<TimelineItem[]>(() =>
-  steps.value.map((item, index) => ({
-    id: item.id,
-    title: item.label,
-    status: index === stepIndex.value ? 'active' : item.complete ? 'success' : 'disabled',
-  })),
-)
-
-const missingTotal = computed(
+const docsComplete = computed(
   () =>
-    categories.value
-      .flatMap((item) => item.items)
-      .filter((item) => !item.optional && !isReady(item)).length,
+    categories.value.every((cat) => cat.items.every((item) => item.optional || isReady(item))) &&
+    isDisbursementComplete.value,
+)
+const docsStarted = computed(
+  () =>
+    categories.value.some((cat) => cat.items.some((item) => isReady(item))) ||
+    bankId.value !== null ||
+    consents.value.length > 0,
+)
+const totalDocSteps = computed(() => categories.value.length + 1)
+const stepsDoneCount = computed(
+  () =>
+    categories.value.filter((cat) => cat.items.every((item) => item.optional || isReady(item)))
+      .length + (isDisbursementComplete.value ? 1 : 0),
 )
 
-/** Why the primary action is disabled, shown next to it. Empty when the user can go on. */
-const blocker = computed(() => {
-  if (uploadingId.value || replacingId.value) return 'Wait for the upload to finish'
-  if (step.value.kind === 'invoice' && !step.value.complete)
-    return `Choose ${itemName.value === 'bill' ? 'a bill' : 'an invoice'} or add it later`
-  if (step.value.kind === 'documents' && !step.value.complete)
-    return 'Upload the required documents to continue'
-  if (step.value.kind === 'bank' && !bankId.value) return 'Choose a disbursement account'
-  if (step.value.kind === 'bank' && consents.value.length < consentItems.length)
-    return 'Tick all consent boxes to continue'
-  if (isLastStep.value && missingTotal.value > 0)
-    return `${missingTotal.value} required ${missingTotal.value === 1 ? 'document is' : 'documents are'} still missing`
-  if (isLastStep.value && steps.value.some((item) => !item.complete))
-    return 'Complete every step to submit'
+const canContinueManual = computed(
+  () => manualStep.value === 'coretax' || (verified.value && manualConsent.value),
+)
+
+const disbursementBlocker = computed(() => {
+  if (!bankId.value) return 'Choose a disbursement account'
+  if (consents.value.length < consentItems.length) return 'Tick all consent boxes to continue'
   return ''
 })
-
-const ringLength = 2 * Math.PI * 20
-
-const fileNameFor = (item: DocumentItem) => replacedFiles.value[item.id] ?? item.fileName
 
 const initials = (name: string) =>
   name
@@ -205,22 +179,89 @@ const initials = (name: string) =>
     .join('')
     .toUpperCase()
 
-async function goTo(index: number) {
-  stepIndex.value = index
-  window.scrollTo({ top: 0 })
-  await nextTick()
-  document.getElementById('apply-step-title')?.focus({ preventScroll: true })
+watch(
+  () => djp.status.value,
+  (status) => {
+    if (status === 'connected' && mode.value === 'djp') {
+      djpDialogOpen.value = false
+    }
+  },
+)
+
+function resetManual() {
+  manualOpen.value = false
+  manualStep.value = 'verify'
+  npwp.value = ''
+  verifying.value = false
+  verified.value = false
+  manualConsent.value = false
+  credentials.value = emptyCoretaxCredentials()
 }
 
-function selectStep(id: string) {
-  if (submitting.value) return
-  const index = steps.value.findIndex((item) => item.id === id)
-  if (index >= 0) goTo(index)
+function openDocumentsFromHub() {
+  const firstIncomplete = categories.value.find((cat) =>
+    cat.items.some((item) => !item.optional && !isReady(item)),
+  )
+  activeCategoryId.value = firstIncomplete
+    ? firstIncomplete.id
+    : !isDisbursementComplete.value
+      ? 'disbursement'
+      : (categories.value[0]?.id ?? 'company')
+  navDirection.value = 'forward'
+  mode.value = 'documents'
 }
 
-function chooseInvoice(id: string | null) {
-  selectedId.value = id
-  addLater.value = id === null
+function openDjpFromHub() {
+  resetManual()
+  navDirection.value = 'forward'
+  mode.value = 'djp'
+}
+
+function handleBackButton() {
+  navDirection.value = 'back'
+  if (mode.value === 'djp' && manualOpen.value) {
+    manualOpen.value = false
+    return
+  }
+  if (mode.value === 'djp' || (mode.value === 'documents' && !directDocumentMode.value)) {
+    mode.value = 'hub'
+    return
+  }
+  goHome()
+}
+
+function openLoginDialog() {
+  djpDialogPhase.value = djp.status.value === 'syncing' ? 'progress' : 'signin'
+  djpDialogOpen.value = true
+}
+
+function openManual() {
+  djpDialogOpen.value = false
+  navDirection.value = 'forward'
+  manualOpen.value = true
+  manualStep.value = 'verify'
+}
+
+function verifyManualNpwp() {
+  if (verifying.value || !npwp.value.trim()) return
+  verifying.value = true
+  window.setTimeout(() => {
+    verifying.value = false
+    verified.value = true
+  }, 700)
+}
+
+function continueManual() {
+  if (!canContinueManual.value) return
+  if (manualStep.value === 'verify') {
+    navDirection.value = 'forward'
+    manualStep.value = 'coretax'
+    return
+  }
+  djp.completeManual()
+  navDirection.value = 'back'
+  manualOpen.value = false
+  mode.value = 'hub'
 }
 
 function upload(item: DocumentItem) {
@@ -229,7 +270,6 @@ function upload(item: DocumentItem) {
   uploadTimer = window.setTimeout(async () => {
     uploadedIds.value = [...uploadedIds.value, item.id]
     uploadingId.value = null
-    // The Upload button turns into the file row, so move focus to the next pending upload.
     await nextTick()
     const nextTarget =
       document.querySelector<HTMLElement>('.apply__upload') ??
@@ -260,26 +300,14 @@ function view(item: DocumentItem) {
 }
 
 function toggleConsent(id: string, checked: boolean) {
-  consents.value = checked ? [...consents.value, id] : consents.value.filter((consent) => consent !== id)
-}
-
-function back() {
-  if (stepIndex.value === 0) goHome()
-  else goTo(stepIndex.value - 1)
-}
-
-function next() {
-  if (blocker.value || submitting.value) return
-  if (!isLastStep.value) {
-    goTo(stepIndex.value + 1)
-    return
-  }
-  submit()
+  consents.value = checked
+    ? [...consents.value, id]
+    : consents.value.filter((consent) => consent !== id)
 }
 
 function submit() {
   const chosenBank = bankId.value
-  if (!chosenBank) return
+  if (!chosenBank || disbursementBlocker.value || submitting.value) return
   const invoice = selectedInvoice.value
 
   submitting.value = true
@@ -298,13 +326,21 @@ function submit() {
         date: now.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' }),
         note: invoice ? `${invoiceNumber} attached` : 'No Invoice Selected',
         noteTone: invoice ? 'default' : 'error',
-        status: invoice ? 'In Review' : tab.value.itemLabel === 'bills' ? 'Bill needed' : 'Invoice needed',
+        status: invoice
+          ? 'In Review'
+          : tab.value.itemLabel === 'bills'
+            ? 'Bill needed'
+            : 'Invoice needed',
         details: [
           { label: 'Invoice', value: invoice ? invoiceNumber : 'None selected' },
           { label: 'Payment Date', value: 'Still in review' },
           {
             label: 'Submission date',
-            value: now.toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }),
+            value: now.toLocaleDateString('id-ID', {
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric',
+            }),
           },
         ],
         source: {
@@ -327,7 +363,38 @@ function submit() {
   }, 900)
 }
 
-// Every entry button unmounts with the page it was on, so start focus on the step heading.
+useDemoFill(() => {
+  if (mode.value === 'documents') {
+    if (activeCategoryId.value === 'disbursement') {
+      bankId.value = bankId.value ?? bankAccounts[0].id
+      consents.value = consentItems.map((item) => item.id)
+      return
+    }
+    const activeCat = categories.value.find((cat) => cat.id === activeCategoryId.value)
+    if (activeCat) {
+      const ids = activeCat.items.map((item) => item.id)
+      uploadedIds.value = Array.from(new Set([...uploadedIds.value, ...ids]))
+    }
+    return
+  }
+
+  if (mode.value === 'djp' && manualOpen.value) {
+    if (manualStep.value === 'verify') {
+      npwp.value = '09.456.789.0-123.000'
+      verified.value = true
+      manualConsent.value = true
+    } else {
+      credentials.value = {
+        picNpwp: '8726374837261909',
+        signatoryNpwp: '3174011205880001',
+        signatoryName: 'Budi Santoso',
+        passphrase: 'demo-passphrase',
+        authenticationKey: 'ACH-DEMO-KEY-2026',
+      }
+    }
+  }
+})
+
 onMounted(() => document.getElementById('apply-step-title')?.focus({ preventScroll: true }))
 
 onBeforeUnmount(() => {
@@ -340,281 +407,201 @@ onBeforeUnmount(() => {
 <template>
   <div class="apply">
     <CredorFinancingOnboardingDialog v-model:open="onboardingOpen" />
-    <div class="apply__container">
-      <button type="button" class="apply__back" :disabled="submitting" @click="goHome()">
-        <span class="apply__back-icon" aria-hidden="true"></span>
-        Back to Home
-      </button>
 
-      <div class="apply__layout">
-        <nav class="apply__stepper" aria-label="Application steps">
-          <div class="apply__progress">
-            <svg class="apply__ring" viewBox="0 0 44 44" aria-hidden="true">
-              <circle class="apply__ring-track" cx="22" cy="22" r="20" />
-              <circle
-                class="apply__ring-value"
-                cx="22"
-                cy="22"
-                r="20"
-                :stroke-dasharray="ringLength"
-                :stroke-dashoffset="ringLength * (1 - progress / 100)"
-              />
-            </svg>
-            <span class="apply__ring-label">{{ progress }}%</span>
-            <span class="apply__progress-copy">
-              <span class="apply__progress-title">{{ product.name }}</span>
-              <span class="apply__progress-meta">Step {{ stepIndex + 1 }} of {{ steps.length }}</span>
-            </span>
-          </div>
+    <header class="apply__topbar">
+      <div class="apply__topbar-left">
+        <button
+          type="button"
+          class="apply__close"
+          :disabled="submitting"
+          aria-label="Close application"
+          @click="goHome()"
+        >
+          <img src="/icons/ui-actions/close.svg" alt="" aria-hidden="true" />
+        </button>
+        <span class="apply__topbar-divider" aria-hidden="true"></span>
+        <span class="apply__topbar-title">Apply for Financing</span>
+      </div>
+    </header>
 
-          <Timeline class="apply__timeline" :items="timelineItems" interactive @select="selectStep" />
-        </nav>
+    <main class="apply__stage">
+      <div class="apply__container">
+        <button
+          v-if="!(mode === 'hub' || (mode === 'documents' && directDocumentMode))"
+          type="button"
+          class="apply__back"
+          :disabled="submitting"
+          @click="handleBackButton"
+        >
+          <span class="apply__back-icon" aria-hidden="true"></span>
+          <span>
+            {{
+              mode === 'djp' && manualOpen
+                ? 'Back to Connect DJP Online'
+                : 'Back to Hub'
+            }}
+          </span>
+        </button>
 
-        <div class="apply__main">
-          <!-- Only shown when there is context to keep in view: a partner or a chosen invoice. -->
-          <section
-            v-if="partner || selectedInvoice"
-            class="apply__invoice"
-            :aria-label="`${product.name} application`"
-          >
-
-            <div v-if="partner" class="apply__invoice-row apply__invoice-row--partner">
-              <Avatar :initials="partner.initials" />
-              <span class="apply__invoice-identity">
-                <span class="apply__invoice-counterparty">{{ partner.name }}</span>
-                <span class="apply__meta">
-                  Verified partner · {{ partner.transactionCount }} transactions · avg {{ partner.averageTransaction }}
-                </span>
-              </span>
-            </div>
-
-            <div v-if="selectedInvoice" class="apply__invoice-row" :class="{ 'apply__invoice-row--nested': partner }">
-              <Avatar v-if="!partner" :initials="initials(selectedInvoice.counterparty)" />
-              <span class="apply__invoice-identity">
-                <span v-if="!partner" class="apply__invoice-counterparty">{{ selectedInvoice.counterparty }}</span>
-                <span class="apply__meta">
-                  <template v-if="!partner">{{ tab.counterpartyLabel }} · </template>{{ selectedInvoice.invoiceNumber }}
-                </span>
-              </span>
-              <span class="apply__invoice-due">
-                <span class="apply__due-note" :class="{ 'apply__due-note--overdue': selectedInvoice.overdue }">
-                  {{ selectedInvoice.dueNote }}
-                </span>
-                <span class="apply__meta">Due {{ selectedInvoice.dueDate }}</span>
-              </span>
-              <span class="apply__invoice-amount">{{ formatRupiah(selectedInvoice.amount) }}</span>
-            </div>
-
-            <p v-else-if="addLater" class="apply__meta apply__invoice-empty">
-              No {{ itemName }} yet. You can add it from the application page.
-            </p>
-
-            <p v-if="selectedInvoice?.overdue" class="apply__invoice-note">
-              This {{ itemName }} is overdue, so lenders may decline it or offer different terms.
-            </p>
-          </section>
-
-          <div class="apply__heading">
-            <h1 id="apply-step-title" tabindex="-1">{{ step.label }}</h1>
+      <!-- Context strip when opened from a specific partner, invoice row, or financing product card -->
+      <section
+        v-if="partner || selectedInvoice || showProductContext"
+        class="apply__context"
+        aria-label="Application context"
+      >
+        <div v-if="showProductContext" class="apply__context-row apply__context-row--product">
+          <span class="apply__product-badge" aria-hidden="true">
             <span
-              v-if="category"
-              class="apply__badge"
-              :class="step.complete ? 'apply__badge--complete' : 'apply__badge--missing'"
-            >
-              {{ step.readyCount }}/{{ step.total }} · {{ step.complete ? 'Complete' : 'Incomplete' }}
-            </span>
+              class="apply__product-icon"
+              style="--mask-icon: url('/icons/business-payments/payments.svg')"
+            ></span>
+          </span>
+          <div class="apply__context-identity">
+            <span class="apply__context-eyebrow">Applying for</span>
+            <span class="apply__context-name">{{ product.name }}</span>
+            <span class="apply__meta">{{ productContextMeta }}</span>
           </div>
-
-          <template v-if="step.kind === 'invoice'">
-            <p v-if="candidates.length > 0" class="apply__step-intro">
-              <template v-if="partner">Open {{ tab.itemLabel }} to {{ partner.name }}.</template>
-              <template v-else>Open {{ tab.itemLabel }} recorded in Achilles.</template>
-              Adding one now lets lenders review sooner.
-            </p>
-            <fieldset class="apply__choices">
-              <legend class="apply__sr-only">{{ step.label }}</legend>
-              <label
-                v-for="row in candidates"
-                :key="row.id"
-                class="apply__choice"
-                :class="{
-                  'apply__choice--selected': selectedId === row.id,
-                  'apply__choice--partner': partner,
-                }"
-              >
-                <input
-                  type="radio"
-                  name="apply-invoice"
-                  :checked="selectedId === row.id"
-                  @change="chooseInvoice(row.id)"
-                />
-                <!-- With one partner, the name is already above, so rows lead with what tells them apart. -->
-                <span v-if="partner" class="apply__invoice-identity">
-                  <span class="apply__choice-name">{{ row.invoiceNumber }}</span>
-                  <span class="apply__meta apply__meta--truncate">
-                    {{ row.lineItems[0]?.name }}<template v-if="row.lineItems.length > 1"> +{{ row.lineItems.length - 1 }}</template>
-                  </span>
-                </span>
-                <template v-else>
-                  <Avatar :initials="initials(row.counterparty)" />
-                  <span class="apply__invoice-identity">
-                    <span class="apply__choice-name">{{ row.counterparty }}</span>
-                    <span class="apply__meta">{{ row.invoiceNumber }}</span>
-                  </span>
-                </template>
-                <span class="apply__invoice-due">
-                  <span class="apply__due-note" :class="{ 'apply__due-note--overdue': row.overdue }">
-                    {{ row.dueNote }}
-                  </span>
-                  <span class="apply__meta">Due {{ row.dueDate }}</span>
-                </span>
-                <span class="apply__choice-amount">{{ formatRupiah(row.amount) }}</span>
-              </label>
-              <FinancingInvoiceEmptyState
-                v-if="candidates.length === 0"
-                :item-label="tab.itemLabel"
-              />
-              <label class="apply__choice apply__choice--later" :class="{ 'apply__choice--selected': addLater }">
-                <input type="radio" name="apply-invoice" :checked="addLater" @change="chooseInvoice(null)" />
-                <span class="apply__invoice-identity">
-                  <span class="apply__choice-name">Add {{ itemName }} later</span>
-                  <span class="apply__meta">Submit now and add it from the application page.</span>
-                </span>
-              </label>
-            </fieldset>
-          </template>
-
-          <template v-else-if="category">
-            <div v-if="category.id === 'company'" class="apply__company">
-              <span class="apply__verified">
-                <span class="apply__icon apply__icon--check" aria-hidden="true"></span>
-                Verified
-              </span>
-              <p class="apply__company-name">{{ verifiedCompany.name }}</p>
-              <dl class="apply__company-facts">
-                <div><dt>NPWP</dt><dd>{{ verifiedCompany.npwp }}</dd></div>
-                <div><dt>NITKU</dt><dd>{{ verifiedCompany.nitku }}</dd></div>
-                <div><dt>Address</dt><dd>{{ verifiedCompany.address }}</dd></div>
-              </dl>
-            </div>
-
-            <div v-for="item in category.items" :key="item.id" class="apply__field">
-              <span class="apply__field-label">
-                {{ item.label }}<span v-if="!item.optional" class="apply__required" aria-hidden="true"> *</span>
-                <span v-if="item.optional" class="apply__optional">Optional</span>
-              </span>
-
-              <div v-if="isReady(item)" class="apply__file">
-                <Button
-                  variant="outline"
-                  color="neutral"
-                  size="small"
-                  type="button"
-                  class="apply__file-button"
-                  :disabled="uploadingId !== null || replacingId !== null"
-                  :aria-label="`Replace ${item.label}`"
-                  @click="replace(item)"
-                >
-                  {{ replacingId === item.id ? 'Replacing…' : 'Replace file' }}
-                </Button>
-                <span class="apply__icon apply__icon--check" aria-hidden="true"></span>
-                <span class="apply__icon apply__icon--doc" aria-hidden="true"></span>
-                <span class="apply__file-name">{{ fileNameFor(item) }}</span>
-                <button
-                  type="button"
-                  class="apply__icon-button"
-                  :aria-label="`View ${item.label}`"
-                  @click="view(item)"
-                >
-                  <span class="apply__icon apply__icon--view" aria-hidden="true"></span>
-                </button>
-              </div>
-
-              <div v-else class="apply__file apply__file--empty">
-                <Button
-                  variant="outline"
-                  color="neutral"
-                  size="small"
-                  type="button"
-                  class="apply__file-button apply__upload"
-                  :disabled="uploadingId !== null || replacingId !== null"
-                  :aria-label="`Upload ${item.label}`"
-                  @click="upload(item)"
-                >
-                  {{ uploadingId === item.id ? 'Uploading…' : 'Upload file' }}
-                </Button>
-                <span class="apply__meta">PDF, JPG or PNG, max 2 MB</span>
-              </div>
-            </div>
-          </template>
-
-          <template v-else>
-            <fieldset class="apply__banks">
-              <legend class="apply__sr-only">Disbursement account</legend>
-              <label v-for="account in bankAccounts" :key="account.id" class="apply__bank">
-                <span class="apply__bank-header">
-                  <input
-                    type="radio"
-                    name="apply-bank"
-                    :checked="bankId === account.id"
-                    @change="bankId = account.id"
-                  />
-                  <span class="apply__bank-name">Bank {{ account.bank }}</span>
-                </span>
-                <dl class="apply__bank-facts">
-                  <div><dt>Account holder</dt><dd>{{ account.holder }}</dd></div>
-                  <div><dt>Account number</dt><dd>{{ account.number }}</dd></div>
-                  <div><dt>Bank reconciliation</dt><dd>{{ account.note }}</dd></div>
-                </dl>
-              </label>
-            </fieldset>
-
-            <p class="apply__fine-print">
-              Financing partners are licensed and supervised by OJK. You review and accept a lender
-              offer before any funds are disbursed.
-            </p>
-
-            <div class="apply__consents">
-              <Checkbox
-                v-for="item in consentItems"
-                :key="item.id"
-                :model-value="consents.includes(item.id)"
-                :label="item.label"
-                @update:model-value="toggleConsent(item.id, $event)"
-              />
-            </div>
-          </template>
         </div>
 
+        <div v-if="partner" class="apply__context-row">
+          <Avatar :initials="partner.initials" />
+          <div class="apply__context-identity">
+            <span class="apply__context-name">{{ partner.name }}</span>
+            <span class="apply__meta">
+              Verified partner · {{ partner.transactionCount }} transactions · avg {{ partner.averageTransaction }}
+            </span>
+          </div>
+        </div>
+
+        <div v-if="selectedInvoice" class="apply__context-row">
+          <Avatar :initials="initials(selectedInvoice.counterparty)" />
+          <div class="apply__context-identity">
+            <span class="apply__context-name">{{ selectedInvoice.counterparty }}</span>
+            <span class="apply__meta">{{ tab.counterpartyLabel }} · {{ selectedInvoice.invoiceNumber }}</span>
+          </div>
+          <div class="apply__context-due">
+            <span class="apply__due-note" :class="{ 'apply__due-note--overdue': selectedInvoice.overdue }">
+              {{ selectedInvoice.dueNote }}
+            </span>
+            <span class="apply__meta">Due {{ selectedInvoice.dueDate }}</span>
+          </div>
+          <span class="apply__context-amount">{{ formatRupiah(selectedInvoice.amount) }}</span>
+        </div>
+      </section>
+
+      <Transition :name="navDirection === 'forward' ? 'slide-forward' : 'slide-back'" mode="out-in">
+        <div :key="screenKey" class="apply__screen">
+          <FinancingTaskHub
+            v-if="mode === 'hub'"
+            :djp-status="djp.status.value"
+            :docs-complete="docsComplete"
+            :docs-started="docsStarted"
+            :steps-done="stepsDoneCount"
+            :total-steps="totalDocSteps"
+            :submitting="submitting"
+            @open-djp="openDjpFromHub"
+            @open-documents="openDocumentsFromHub"
+            @submit="submit"
+            @cancel="goHome()"
+          />
+
+          <div v-else-if="mode === 'djp'" class="apply__djp-step">
+            <template v-if="manualOpen">
+              <div class="apply__heading">
+                <h1 id="apply-step-title" tabindex="-1">Enter company details manually</h1>
+              </div>
+              <PersonalisationVerifyStep
+                v-if="manualStep === 'verify'"
+                :company="verifiedCompany"
+                :npwp="npwp"
+                :verifying="verifying"
+                :verified="verified"
+                :consent="manualConsent"
+                @update:npwp="npwp = $event"
+                @update:consent="manualConsent = $event"
+                @verify="verifyManualNpwp"
+              />
+              <PersonalisationCoretaxStep
+                v-else
+                :company="verifiedCompany"
+                :credentials="credentials"
+                @update:credentials="credentials = $event"
+              />
+              <div class="apply__step-footer">
+                <Button
+                  type="button"
+                  variant="outline"
+                  color="neutral"
+                  @click="navDirection = 'back'; manualOpen = false"
+                >
+                  Back to Connect DJP
+                </Button>
+                <Button type="button" color="primary" :disabled="!canContinueManual" @click="continueManual">
+                  Save &amp; Continue
+                </Button>
+              </div>
+            </template>
+
+            <template v-else>
+              <DjpConnectCard
+                :status="djp.status.value"
+                :done-count="djp.doneCount.value"
+                :seconds-left="djp.secondsLeft.value"
+                :connected-at="djp.connectedAt.value"
+                context="financing"
+                :manual-key="djp.manualKey.value"
+                @connect="openLoginDialog"
+                @manual="openManual"
+              />
+              <div v-if="djp.status.value === 'connected'" class="apply__step-footer">
+                <Button
+                  type="button"
+                  color="primary"
+                  @click="navDirection = 'back'; mode = 'hub'"
+                >
+                  Back to Hub
+                </Button>
+              </div>
+            </template>
+          </div>
+
+          <FinancingDocumentStep
+            v-else
+            v-model:active-category-id="activeCategoryId"
+            :categories="categories"
+            :djp-connected="isDjpConnected"
+            :direct-mode="directDocumentMode"
+            :bank-accounts="bankAccounts"
+            :consent-items="consentItems"
+            :bank-id="bankId"
+            :consents="consents"
+            :submitting="submitting"
+            :is-ready="isReady"
+            :file-name-for="fileNameFor"
+            :uploading-id="uploadingId"
+            :replacing-id="replacingId"
+            @update:bank-id="bankId = $event"
+            @toggle-consent="toggleConsent"
+            @upload="upload"
+            @replace="replace"
+            @view="view"
+            @back-to-hub="directDocumentMode ? goHome() : ((navDirection = 'back'), (mode = 'hub'))"
+            @submit="submit"
+          />
+        </div>
+      </Transition>
       </div>
+    </main>
 
-    </div>
-
-    <footer class="apply__footer">
-      <p id="apply-blocker" class="apply__blocker" aria-live="polite">{{ blocker }}</p>
-      <Button
-        variant="outline"
-        color="neutral"
-        type="button"
-        class="apply__action"
-        :disabled="submitting"
-        @click="back()"
-      >
-        {{ stepIndex === 0 ? 'Cancel' : 'Back' }}
-      </Button>
-      <Button
-        variant="default"
-        color="primary"
-        type="button"
-        class="apply__action"
-        :aria-describedby="blocker ? 'apply-blocker' : undefined"
-        :disabled="!!blocker || submitting"
-        :aria-busy="submitting"
-        @click="next()"
-      >
-        {{ isLastStep ? (submitting ? 'Submitting…' : 'Submit Application') : 'Save & Continue' }}
-      </Button>
-    </footer>
+    <DjpLoginDialog
+      v-model:open="djpDialogOpen"
+      v-model:phase="djpDialogPhase"
+      :done-count="djp.doneCount.value"
+      :seconds-left="djp.secondsLeft.value"
+      @signed-in="djp.start"
+      @cancel="djp.cancel"
+      @manual="openManual"
+    />
 
     <FinancingDocumentPreview
       v-if="preview"
@@ -629,20 +616,99 @@ onBeforeUnmount(() => {
 <style scoped>
 .apply {
   display: flex;
+  height: 100%;
+  min-height: 0;
   min-width: 0;
   flex: 1;
   flex-direction: column;
+  background: var(--semantic-bg-ach-color-bg-surface);
   color: var(--semantic-text-ach-color-text-default);
   font-family: var(--primitives-font-families-body), sans-serif;
+}
+
+.apply :deep(.ach-button--outlined.ach-button--color-neutral) {
+  border-color: var(--component-card-border);
+}
+
+.apply__topbar {
+  display: flex;
+  height: 56px;
+  flex-shrink: 0;
+  align-items: center;
+  padding: 0 var(--primitives-padding-5);
+  border-bottom: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-subtle);
+  background: var(--semantic-bg-ach-color-bg-surface);
+}
+
+.apply__topbar-left {
+  display: flex;
+  align-items: center;
+  gap: var(--primitives-padding-3);
+}
+
+.apply__close {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--primitives-border-radius-sm);
+  background: transparent;
+  color: var(--semantic-icon-ach-color-icon-default);
+  cursor: pointer;
+}
+
+.apply__close:hover:not(:disabled) {
+  background: var(--semantic-bg-ach-color-bg-surface-hover);
+}
+
+.apply__close:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.apply__close:focus-visible {
+  outline: var(--primitives-border-width-2) solid var(--semantic-brand-ach-color-brand-default);
+  outline-offset: 2px;
+}
+
+.apply__close img {
+  width: 20px;
+  height: 20px;
+}
+
+.apply__topbar-divider {
+  width: 1px;
+  height: 18px;
+  background: var(--semantic-border-ach-color-border-default);
+}
+
+.apply__topbar-title {
+  color: var(--semantic-text-ach-color-text-default);
+  font-size: var(--primitives-font-sizes-sm);
+  font-weight: 600;
+  line-height: var(--primitives-line-heights-sm);
+}
+
+.apply__stage {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  justify-content: center;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding: var(--primitives-padding-8) var(--primitives-padding-6) 0;
 }
 
 .apply__container {
   display: flex;
   width: 100%;
-  /* Stepper and form centered together: 240px stepper, gap, then a 720px form. */
-  max-width: calc(240px + var(--primitives-padding-8) + 720px);
+  min-height: 100%;
+  max-width: 620px;
   flex-direction: column;
-  margin-inline: auto;
+  gap: var(--primitives-padding-4);
 }
 
 .apply__back {
@@ -650,7 +716,6 @@ onBeforeUnmount(() => {
   align-self: flex-start;
   align-items: center;
   gap: var(--primitives-padding-1);
-  margin-bottom: var(--primitives-padding-4);
   padding: var(--primitives-padding-1) 0;
   border: 0;
   border-radius: var(--primitives-border-radius-xs);
@@ -663,13 +728,13 @@ onBeforeUnmount(() => {
   line-height: var(--primitives-line-heights-sm);
 }
 
+.apply__back:hover:not(:disabled) {
+  color: var(--semantic-text-ach-color-text-default);
+}
+
 .apply__back:disabled {
   cursor: not-allowed;
   opacity: 0.4;
-}
-
-.apply__back:hover:not(:disabled) {
-  color: var(--semantic-text-ach-color-text-default);
 }
 
 .apply__back:focus-visible {
@@ -685,103 +750,7 @@ onBeforeUnmount(() => {
   -webkit-mask: url('/icons/ui-actions/arrow-back.svg') center / contain no-repeat;
 }
 
-.apply__layout {
-  display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
-  align-items: start;
-  gap: var(--primitives-padding-8);
-  padding-bottom: var(--primitives-padding-8);
-}
-
-.apply__stepper {
-  position: sticky;
-  top: var(--primitives-padding-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--primitives-padding-4);
-}
-
-.apply__progress {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: var(--primitives-padding-3);
-}
-
-.apply__ring {
-  width: 44px;
-  height: 44px;
-  flex: 0 0 44px;
-  transform: rotate(-90deg);
-}
-
-.apply__ring-track,
-.apply__ring-value {
-  fill: none;
-  stroke-width: 4;
-}
-
-.apply__ring-track {
-  stroke: var(--semantic-border-ach-color-border-default);
-}
-
-.apply__ring-value {
-  stroke: var(--semantic-text-ach-color-text-link);
-  stroke-linecap: round;
-}
-
-.apply__ring-label {
-  position: absolute;
-  left: 0;
-  width: 44px;
-  font-size: var(--primitives-font-sizes-2xs);
-  font-weight: 600;
-  text-align: center;
-}
-
-.apply__progress-copy {
-  display: flex;
-  flex-direction: column;
-}
-
-.apply__progress-title {
-  font-size: var(--primitives-font-sizes-sm);
-  font-weight: 600;
-  line-height: var(--primitives-line-heights-sm);
-}
-
-.apply__meta,
-.apply__progress-meta {
-  color: var(--semantic-text-ach-color-text-secondary);
-  font-size: var(--primitives-font-sizes-xs);
-  line-height: var(--primitives-line-heights-2xs);
-}
-
-
-
-
-
-
-
-
-.apply__icon-button:focus-visible,
-.apply__bank input:focus-visible {
-  outline: var(--primitives-border-width-2) solid var(--semantic-text-ach-color-text-link);
-  outline-offset: var(--primitives-border-width-2);
-}
-
-.apply__timeline {
-  padding: 0;
-}
-
-.apply__main {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: var(--primitives-padding-4);
-}
-
-.apply__invoice {
+.apply__context {
   display: flex;
   flex-direction: column;
   gap: var(--primitives-padding-3);
@@ -791,28 +760,64 @@ onBeforeUnmount(() => {
   background: var(--component-card-background);
 }
 
-
-.apply__invoice-row {
+.apply__context-row {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: var(--primitives-padding-3);
 }
 
-.apply__invoice-identity,
-.apply__invoice-due {
+.apply__context-row--product {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+.apply__product-badge {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  place-items: center;
+  border-radius: var(--primitives-border-radius-md);
+  background: var(--semantic-bg-info-ach-color-bg-info-surface);
+  color: var(--semantic-icon-info-ach-color-icon-info);
+}
+
+.apply__product-icon {
+  display: block;
+  width: 20px;
+  height: 20px;
+  background: currentColor;
+  mask: var(--mask-icon) center / contain no-repeat;
+  -webkit-mask: var(--mask-icon) center / contain no-repeat;
+}
+
+.apply__context-eyebrow {
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-2xs);
+  font-weight: 500;
+  line-height: var(--primitives-line-heights-xs);
+}
+
+.apply__context-identity,
+.apply__context-due {
   display: flex;
   min-width: 0;
   flex-direction: column;
 }
 
-.apply__invoice-counterparty {
+.apply__context-name {
   overflow: hidden;
   font-size: var(--primitives-font-sizes-md);
   font-weight: 500;
   line-height: var(--primitives-line-heights-md);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.apply__meta {
+  color: var(--semantic-text-ach-color-text-secondary);
+  font-size: var(--primitives-font-sizes-xs);
+  line-height: var(--primitives-line-heights-xs);
 }
 
 .apply__due-note {
@@ -826,24 +831,35 @@ onBeforeUnmount(() => {
   color: var(--semantic-text-error-ach-color-text-error);
 }
 
-.apply__invoice-amount {
-  min-width: 128px;
+.apply__context-amount {
   font-size: var(--primitives-font-sizes-md);
   font-weight: 600;
-  line-height: var(--primitives-line-heights-md);
   font-variant-numeric: tabular-nums;
+  line-height: var(--primitives-line-heights-md);
   text-align: right;
   white-space: nowrap;
 }
 
-.apply__invoice-row--nested {
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  padding-top: var(--primitives-padding-3);
-  border-top: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-subtle);
+.apply__djp-step,
+.apply__disbursement {
+  display: flex;
+  flex-direction: column;
+  gap: var(--primitives-padding-4);
 }
 
-.apply__invoice-empty {
+.apply__heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--primitives-padding-1);
+}
+
+.apply__heading h1 {
   margin: 0;
+  color: var(--semantic-text-ach-color-text-default);
+  font-family: var(--primitives-font-families-display), sans-serif;
+  font-size: var(--primitives-font-sizes-2xl);
+  font-weight: 700;
+  line-height: var(--primitives-line-heights-2xl);
 }
 
 .apply__step-intro {
@@ -853,275 +869,13 @@ onBeforeUnmount(() => {
   line-height: var(--primitives-line-heights-sm);
 }
 
-.apply__choices {
-  display: flex;
-  flex-direction: column;
-  margin: 0;
-  padding: 0;
-  border: var(--primitives-border-width-default) solid var(--component-card-border);
-  border-radius: var(--primitives-border-radius-lg);
+.apply__sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
   overflow: hidden;
-}
-
-.apply__choices > .apply__meta {
-  margin: 0;
-  padding: var(--primitives-padding-4);
-}
-
-.apply__choice {
-  display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto 128px;
-  align-items: center;
-  gap: var(--primitives-padding-3);
-  padding: var(--primitives-padding-3) var(--primitives-padding-4);
-  cursor: pointer;
-}
-
-.apply__choice--partner {
-  grid-template-columns: auto minmax(0, 1fr) auto 128px;
-}
-
-.apply__meta--truncate {
-  overflow: hidden;
-  text-overflow: ellipsis;
+  clip: rect(0 0 0 0);
   white-space: nowrap;
-}
-
-.apply__choice + .apply__choice {
-  border-top: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-subtle);
-}
-
-.apply__choice:hover {
-  background: var(--semantic-bg-ach-color-bg-surface-hover);
-}
-
-.apply__choice--selected {
-  background: var(--semantic-bg-ach-color-bg-surface-secondary);
-}
-
-.apply__choice--later {
-  grid-template-columns: auto minmax(0, 1fr);
-}
-
-.apply__choice input {
-  margin: 0;
-  accent-color: var(--semantic-text-ach-color-text-default);
-}
-
-.apply__choice input:focus-visible {
-  outline: var(--primitives-border-width-2) solid var(--semantic-text-ach-color-text-link);
-  outline-offset: var(--primitives-border-width-2);
-}
-
-.apply__choice-name {
-  overflow: hidden;
-  font-size: var(--primitives-font-sizes-sm);
-  font-weight: 500;
-  line-height: var(--primitives-line-heights-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.apply__choice-amount {
-  font-size: var(--primitives-font-sizes-sm);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  text-align: right;
-  white-space: nowrap;
-}
-
-.apply__invoice-note {
-  margin: 0;
-  padding-top: var(--primitives-padding-3);
-  border-top: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-subtle);
-  color: var(--semantic-text-ach-color-text-secondary);
-  font-size: var(--primitives-font-sizes-xs);
-  line-height: var(--primitives-line-heights-2xs);
-}
-
-.apply__heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--primitives-padding-3);
-  margin-top: var(--primitives-padding-4);
-}
-
-.apply__heading h1 {
-  margin: 0;
-  font-family: var(--primitives-font-families-display), sans-serif;
-  font-size: var(--primitives-font-sizes-2xl);
-  font-weight: 700;
-  line-height: var(--primitives-line-heights-2xl);
-}
-
-.apply__heading h1:focus {
-  outline: none;
-}
-
-.apply__badge {
-  padding: 2px var(--primitives-padding-2);
-  border-radius: var(--primitives-border-radius-infinite);
-  font-size: var(--primitives-font-sizes-xs);
-  font-weight: 500;
-  font-variant-numeric: tabular-nums;
-  line-height: var(--primitives-line-heights-2xs);
-  white-space: nowrap;
-}
-
-.apply__badge--complete {
-  background: var(--semantic-bg-success-ach-color-bg-success-surface);
-  color: var(--semantic-fg-success-ach-color-fg-success);
-}
-
-.apply__badge--missing {
-  background: var(--semantic-bg-warning-ach-color-bg-warning-surface);
-  color: var(--semantic-fg-warning-ach-color-fg-warning);
-}
-
-.apply__company {
-  display: flex;
-  flex-direction: column;
-  gap: var(--primitives-padding-2);
-  padding: var(--primitives-padding-4);
-  border: var(--primitives-border-width-default) solid var(--component-card-border);
-  border-radius: var(--primitives-border-radius-lg);
-}
-
-.apply__verified {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--primitives-padding-2);
-  color: var(--semantic-fg-success-ach-color-fg-success);
-  font-size: var(--primitives-font-sizes-sm);
-  font-weight: 500;
-}
-
-.apply__company-name {
-  margin: 0;
-  font-size: var(--primitives-font-sizes-xl);
-  font-weight: 600;
-  line-height: var(--primitives-line-heights-xl);
-}
-
-.apply__company-facts,
-.apply__bank-facts {
-  display: flex;
-  flex-direction: column;
-  gap: var(--primitives-padding-1);
-  margin: 0;
-  font-size: var(--primitives-font-sizes-sm);
-  line-height: var(--primitives-line-heights-sm);
-}
-
-.apply__company-facts div {
-  display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
-  gap: var(--primitives-padding-3);
-}
-
-.apply__company-facts dt,
-.apply__bank-facts dt {
-  color: var(--semantic-text-ach-color-text-secondary);
-}
-
-.apply__company-facts dd,
-.apply__bank-facts dd {
-  margin: 0;
-}
-
-.apply__field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--primitives-padding-2);
-}
-
-.apply__field-label {
-  color: var(--semantic-text-ach-color-text-secondary);
-  font-size: var(--primitives-font-sizes-xs);
-  font-weight: 500;
-  line-height: var(--primitives-line-heights-2xs);
-}
-
-.apply__required {
-  color: var(--semantic-text-error-ach-color-text-error);
-}
-
-.apply__optional {
-  margin-left: var(--primitives-padding-1);
-  color: var(--semantic-text-ach-color-text-subtle);
-  font-weight: 400;
-}
-
-.apply__file {
-  display: flex;
-  min-height: 48px;
-  align-items: center;
-  gap: var(--primitives-padding-3);
-  padding: var(--primitives-padding-2) var(--primitives-padding-3);
-  border: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-default);
-  border-radius: var(--primitives-border-radius-md);
-}
-
-.apply__file--empty {
-  border-style: dashed;
-}
-
-.apply__file-button:deep(.ach-button),
-.apply__file-button.ach-button,
-.apply__action:deep(.ach-button),
-.apply__action.ach-button {
-  border-radius: var(--primitives-border-radius-infinite);
-}
-
-.apply__file-name {
-  overflow: hidden;
-  min-width: 0;
-  flex: 1;
-  font-size: var(--primitives-font-sizes-sm);
-  line-height: var(--primitives-line-heights-sm);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.apply__icon {
-  display: inline-block;
-  width: 18px;
-  height: 18px;
-  flex: 0 0 18px;
-  background: var(--semantic-icon-ach-color-icon-default);
-  mask: var(--apply-icon) center / contain no-repeat;
-  -webkit-mask: var(--apply-icon) center / contain no-repeat;
-}
-
-.apply__icon--check {
-  --apply-icon: url('/icons/ui-actions/check-circle.svg');
-  background: var(--semantic-icon-success-ach-color-icon-success);
-}
-
-.apply__icon--doc {
-  --apply-icon: url('/icons/text-formatting/description.svg');
-}
-
-.apply__icon--view {
-  --apply-icon: url('/icons/common-actions/visibility.svg');
-}
-
-
-.apply__icon-button {
-  display: grid;
-  width: 32px;
-  height: 32px;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  border-radius: var(--primitives-border-radius-sm);
-  background: none;
-  cursor: pointer;
-}
-
-.apply__icon-button:hover {
-  background: var(--semantic-bg-ach-color-bg-surface-hover);
 }
 
 .apply__banks {
@@ -1136,26 +890,22 @@ onBeforeUnmount(() => {
 .apply__bank {
   display: flex;
   flex-direction: column;
-  gap: var(--primitives-padding-3);
+  gap: var(--primitives-padding-2);
   padding: var(--primitives-padding-4);
   border: var(--primitives-border-width-default) solid var(--component-card-border);
   border-radius: var(--primitives-border-radius-lg);
+  background: var(--component-card-background);
   cursor: pointer;
 }
 
-.apply__bank:has(input:checked) {
-  border-color: var(--semantic-border-ach-color-border-strong);
+.apply__bank:hover {
+  background: var(--semantic-bg-ach-color-bg-surface-hover);
 }
 
 .apply__bank-header {
   display: flex;
   align-items: center;
-  gap: var(--primitives-padding-3);
-}
-
-.apply__bank-header input {
-  margin: 0;
-  accent-color: var(--semantic-text-ach-color-text-default);
+  gap: var(--primitives-padding-2);
 }
 
 .apply__bank-name {
@@ -1164,17 +914,37 @@ onBeforeUnmount(() => {
   line-height: var(--primitives-line-heights-md);
 }
 
+.apply__bank-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--primitives-padding-1);
+  margin: 0;
+  padding-left: calc(16px + var(--primitives-padding-2));
+  font-size: var(--primitives-font-sizes-xs);
+  line-height: var(--primitives-line-heights-xs);
+}
+
 .apply__bank-facts div {
   display: flex;
   justify-content: space-between;
   gap: var(--primitives-padding-3);
 }
 
+.apply__bank-facts dt {
+  color: var(--semantic-text-ach-color-text-secondary);
+}
+
+.apply__bank-facts dd {
+  margin: 0;
+  color: var(--semantic-text-ach-color-text-default);
+  font-variant-numeric: tabular-nums;
+}
+
 .apply__fine-print {
   margin: 0;
   color: var(--semantic-text-ach-color-text-secondary);
   font-size: var(--primitives-font-sizes-xs);
-  line-height: var(--primitives-line-heights-2xs);
+  line-height: var(--primitives-line-heights-xs);
 }
 
 .apply__consents {
@@ -1183,100 +953,69 @@ onBeforeUnmount(() => {
   gap: var(--primitives-padding-3);
 }
 
-
-
-
-
-
-.apply__footer {
-  position: sticky;
-  margin-top: auto;
-  z-index: 10;
-  bottom: 0;
+.apply__step-footer {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
-  gap: var(--primitives-padding-2);
-  margin-right: calc(var(--primitives-padding-6) * -1);
-  margin-bottom: calc(var(--primitives-padding-6) * -1);
-  margin-left: calc(var(--primitives-padding-6) * -1);
-  padding: var(--primitives-padding-4) var(--primitives-padding-6);
-  border-top: var(--primitives-border-width-default) solid var(--component-card-border);
-  background: var(--semantic-bg-ach-color-bg-surface);
+  justify-content: space-between;
+  gap: var(--primitives-padding-3);
+  padding-top: var(--primitives-padding-4);
+  border-top: var(--primitives-border-width-default) solid var(--semantic-border-ach-color-border-subtle);
 }
 
 .apply__blocker {
-  min-width: 0;
-  flex: 1;
   margin: 0;
   color: var(--semantic-text-ach-color-text-secondary);
   font-size: var(--primitives-font-sizes-xs);
-  line-height: var(--primitives-line-heights-2xs);
-  text-align: right;
+  line-height: var(--primitives-line-heights-xs);
 }
 
-.apply__sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
+.apply__step-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--primitives-padding-3);
+  margin-left: auto;
 }
 
-@media (max-width: 1180px) {
-  .apply__layout {
-    grid-template-columns: 220px minmax(0, 1fr);
-  }
-
+.apply__screen {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
 }
 
-@media (max-width: 760px) {
-  .apply__layout {
-    grid-template-columns: minmax(0, 1fr);
-  }
+.slide-forward-enter-active,
+.slide-forward-leave-active,
+.slide-back-enter-active,
+.slide-back-leave-active {
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1), opacity 180ms ease;
+}
 
-  .apply__stepper {
-    position: static;
-  }
+.slide-forward-enter-from {
+  opacity: 0;
+  transform: translateX(24px);
+}
 
-  .apply__timeline {
-    display: none;
-  }
+.slide-forward-leave-to {
+  opacity: 0;
+  transform: translateX(-24px);
+}
 
-  .apply__invoice-row {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
+.slide-back-enter-from {
+  opacity: 0;
+  transform: translateX(-24px);
+}
 
-  .apply__invoice-due {
-    grid-column: 2;
-  }
+.slide-back-leave-to {
+  opacity: 0;
+  transform: translateX(24px);
+}
 
-  .apply__invoice-amount {
-    min-width: 0;
-    grid-column: 3;
-    grid-row: 1;
-  }
-
-  .apply__choice,
-  .apply__choice--partner {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-
-  .apply__choice .avatar,
-  .apply__choice .apply__invoice-due {
-    display: none;
-  }
-
-  .apply__footer {
-    margin-right: calc(var(--primitives-padding-4) * -1);
-    margin-bottom: calc(var(--primitives-padding-4) * -1);
-    margin-left: calc(var(--primitives-padding-4) * -1);
-    padding: var(--primitives-padding-3) var(--primitives-padding-4);
-  }
-
-  .apply__blocker {
-    display: none;
+@media (prefers-reduced-motion: reduce) {
+  .slide-forward-enter-active,
+  .slide-forward-leave-active,
+  .slide-back-enter-active,
+  .slide-back-leave-active {
+    transition: none;
   }
 }
 </style>

@@ -15,6 +15,7 @@ import LoanSimulationCard from '@/components/financing/LoanSimulationCard.vue'
 import LoanCalculatorDialog from '@/components/financing/LoanCalculatorDialog.vue'
 import CompanyHealthDialog from '@/components/financing/CompanyHealthDialog.vue'
 import PersonalisationDrawer from '@/components/personalisation/PersonalisationDrawer.vue'
+import DjpConnectDrawer from '@/components/credor/djp/DjpConnectDrawer.vue'
 import CredorFinancingApply from '@/components/credor/CredorFinancingApply.vue'
 import CredorApplicationDetail from '@/components/credor/CredorApplicationDetail.vue'
 import CredorTransactionsPage from '@/components/credor/CredorTransactionsPage.vue'
@@ -88,9 +89,6 @@ function closeMobileNav(label?: string) {
       <main v-else-if="view.name === 'lender-settings'" class="app-content">
         <LenderSettingsPage :section="view.section" />
       </main>
-      <main v-else-if="view.name === 'apply'" class="app-content">
-        <CredorFinancingApply :key="JSON.stringify(view.entry)" :entry="view.entry" />
-      </main>
       <main v-else-if="view.name === 'application'" class="app-content">
         <CredorApplicationDetail
           :key="view.id"
@@ -134,14 +132,69 @@ function closeMobileNav(label?: string) {
     </SidebarInset>
 
     <template v-if="activePortal === 'achilles'">
+      <Transition name="apply-modal">
+        <div v-if="view.name === 'apply'" class="apply-modal-backdrop">
+          <div class="apply-modal-sheet">
+            <CredorFinancingApply :key="JSON.stringify(view.entry)" :entry="view.entry" />
+          </div>
+        </div>
+      </Transition>
       <LoanCalculatorDialog />
       <CompanyHealthDialog />
       <PersonalisationDrawer />
+      <DjpConnectDrawer />
     </template>
   </div>
 </template>
 
 <style scoped>
+.apply-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  background: var(--semantic-bg-ach-color-bg-surface);
+}
+
+.apply-modal-sheet {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  flex-direction: column;
+  overflow: hidden;
+  background: var(--semantic-bg-ach-color-bg-surface);
+}
+
+.apply-modal-enter-active,
+.apply-modal-leave-active {
+  transition: opacity 200ms ease;
+}
+
+.apply-modal-enter-active .apply-modal-sheet,
+.apply-modal-leave-active .apply-modal-sheet {
+  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease;
+}
+
+.apply-modal-enter-from,
+.apply-modal-leave-to {
+  opacity: 0;
+}
+
+.apply-modal-enter-from .apply-modal-sheet,
+.apply-modal-leave-to .apply-modal-sheet {
+  opacity: 0;
+  transform: translateY(10px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .apply-modal-enter-active,
+  .apply-modal-leave-active,
+  .apply-modal-enter-active .apply-modal-sheet,
+  .apply-modal-leave-active .apply-modal-sheet {
+    transition: none;
+  }
+}
+
 .app-shell {
   display: flex;
   width: 100%;
