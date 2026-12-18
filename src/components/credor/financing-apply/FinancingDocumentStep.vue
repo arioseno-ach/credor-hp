@@ -8,13 +8,8 @@ import {
 } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from '@/components/ui/tooltip'
 import { useSnackbar } from '@/composables/useSnackbar'
+import { cn } from '@/lib/utils'
 import type {
   BankAccount,
   DocumentCategory,
@@ -220,294 +215,386 @@ function advance(validateCurrent: boolean) {
 </script>
 
 <template>
-  <div class="doc-step">
-    <div class="doc-step__header">
-      <div class="doc-step__title-wrap">
-        <p class="doc-step__product">Financing documents</p>
-        <h1 id="apply-step-title" tabindex="-1" class="doc-step__heading">
-          <button
-            type="button"
-            class="doc-step__group-btn"
-            aria-haspopup="dialog"
-            @click="groupsOpen = true"
-          >
-            <span>{{ activeStep.label }}</span>
+  <div class="flex min-h-0 flex-1 flex-col">
+    <main class="min-h-0 flex-1 overflow-y-auto">
+      <div class="mx-auto grid w-full max-w-5xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-5 lg:gap-8">
+        <!-- Left Column: Sticky Step Navigation -->
+        <aside class="hidden lg:col-span-1 lg:col-start-1 lg:row-start-1 lg:block" aria-label="Document steps">
+          <nav class="sticky top-6 relative border-l border-divider">
             <span
-              class="doc-step__chevron"
-              style="--mask-icon: url('/icons/ui-actions/expand-more.svg')"
+              class="pointer-events-none absolute -left-px top-1 h-7 w-0.5 bg-primary transition-transform duration-200"
+              :style="{ transform: `translateY(${activeIndex * 36}px)` }"
               aria-hidden="true"
-            ></span>
-          </button>
-        </h1>
-      </div>
-
-      <div class="doc-step__ring-wrap" :aria-label="`Overall documents ${overallProgress}% complete`">
-        <svg class="doc-step__ring" viewBox="0 0 44 44" aria-hidden="true">
-          <circle class="doc-step__ring-track" cx="22" cy="22" r="20" />
-          <circle
-            class="doc-step__ring-value"
-            cx="22"
-            cy="22"
-            r="20"
-            :stroke-dasharray="ringLength"
-            :stroke-dashoffset="ringLength * (1 - overallProgress / 100)"
-          />
-        </svg>
-        <span class="doc-step__ring-label">{{ overallProgress }}%</span>
-      </div>
-    </div>
-
-    <Transition :name="stepDirection === 'forward' ? 'step-forward' : 'step-back'" mode="out-in">
-      <div :key="activeStep.id" class="doc-step__body">
-        <template v-if="isReviewStep">
-          <div
-            v-if="totalMissingCount > 0"
-            role="status"
-            class="doc-step__review-banner doc-step__review-banner--warning"
-          >
-            {{ totalMissingCount }}
-            {{ totalMissingCount === 1 ? 'required item needs' : 'required items need' }}
-            attention. You can upload or edit documents directly below.
-          </div>
-
-          <div
-            v-else
-            role="status"
-            class="doc-step__review-banner doc-step__review-banner--success"
-          >
-            All required documents and disbursement details are ready.
-          </div>
-
-          <Accordion
-            v-model="expandedReviewGroups"
-            type="multiple"
-            class="doc-step__review-accordion"
-            aria-label="Review documents by category"
-          >
-            <AccordionItem
-              v-for="entry in categoryReviewList"
-              :key="entry.category.id"
-              :value="entry.category.id"
-            >
-              <AccordionTrigger>
-                <span class="doc-step__acc-head">
-                  <span class="doc-step__acc-title">{{ entry.category.label }}</span>
-                  <span class="doc-step__acc-meta">
-                    <template v-if="entry.missingRequired > 0">
-                      {{ entry.missingRequired }}
-                      {{ entry.missingRequired === 1 ? 'required document missing' : 'required documents missing' }}
-                    </template>
-                    <template v-else>
-                      {{ entry.readyCount }}/{{ entry.total }} documents ready
-                    </template>
-                  </span>
-                </span>
-                <span
-                  v-if="entry.complete"
-                  class="doc-step__mask-icon doc-step__acc-done-icon"
-                  style="--mask-icon: url('/icons/ui-actions/check-circle.svg')"
-                  aria-hidden="true"
-                ></span>
-                <span v-else class="doc-step__acc-missing-dot" aria-hidden="true"></span>
-              </AccordionTrigger>
-
-              <AccordionContent>
-                <ul class="doc-step__list doc-step__review-list">
-                  <FinancingUploadRow
-                    v-for="item in entry.category.items"
-                    :key="item.id"
-                    :item="item"
-                    :ready="isReady(item)"
-                    :uploading="uploadingId === item.id"
-                    :replacing="replacingId === item.id"
-                    :busy="uploadingId !== null || replacingId !== null"
-                    :file-name="fileNameFor(item)"
-                    @upload="emit('upload', item)"
-                    @replace="emit('replace', item)"
-                    @view="emit('view', item)"
-                  />
-                </ul>
-              </AccordionContent>
-            </AccordionItem>
-          </Accordion>
-
-          <div class="doc-step__review-disbursement">
-            <div class="doc-step__review-disbursement-copy">
-              <p class="doc-step__acc-title">Disbursement account &amp; consents</p>
-              <p class="doc-step__acc-meta">
-                <template v-if="isDisbursementComplete && selectedBankAccount">
-                  Bank {{ selectedBankAccount.bank }} · {{ selectedBankAccount.number }} · All consents confirmed
-                </template>
-                <template v-else-if="!selectedBankAccount">
-                  No disbursement account selected yet
-                </template>
-                <template v-else>
-                  Bank {{ selectedBankAccount.bank }} selected ·
-                  {{ consentItems.length - consents.length }} consent box remaining
-                </template>
-              </p>
-            </div>
-            <Button
-              type="button"
-              variant="outline"
-              color="neutral"
-              size="small"
-              @click="emit('update:activeCategoryId', 'disbursement')"
-            >
-              {{ isDisbursementComplete ? 'Edit' : 'Complete' }}
-            </Button>
-          </div>
-        </template>
-
-        <template v-else-if="isDisbursementStep">
-          <p class="doc-step__intro">
-            Choose where approved financing funds will be disbursed and confirm the required consents.
-          </p>
-
-          <fieldset class="doc-step__banks">
-            <legend class="doc-step__sr-only">Disbursement account</legend>
-            <label v-for="account in bankAccounts" :key="account.id" class="doc-step__bank">
-              <span class="doc-step__bank-header">
-                <input
-                  type="radio"
-                  name="apply-bank"
-                  :checked="bankId === account.id"
-                  @change="emit('update:bankId', account.id)"
-                />
-                <span class="doc-step__bank-name">Bank {{ account.bank }}</span>
-              </span>
-              <dl class="doc-step__bank-facts">
-                <div><dt>Account holder</dt><dd>{{ account.holder }}</dd></div>
-                <div><dt>Account number</dt><dd>{{ account.number }}</dd></div>
-                <div><dt>Bank reconciliation</dt><dd>{{ account.note }}</dd></div>
-              </dl>
-            </label>
-          </fieldset>
-
-          <p class="doc-step__fine-print">
-            Financing partners are licensed and supervised by OJK. You review and accept a lender
-            offer before any funds are disbursed.
-          </p>
-
-          <div class="doc-step__consents">
-            <Checkbox
-              v-for="item in consentItems"
-              :key="item.id"
-              :model-value="consents.includes(item.id)"
-              :label="item.label"
-              @update:model-value="emit('toggleConsent', item.id, $event)"
             />
-          </div>
-        </template>
-
-        <template v-else-if="activeCategory">
-          <div v-if="activeCategory.id === 'company' && djpConnected" class="doc-step__company-box">
-            <p class="doc-step__verified">
-              <span
-                class="doc-step__mask-icon doc-step__verified-icon"
-                style="--mask-icon: url('/icons/ui-actions/check-circle.svg')"
-                aria-hidden="true"
-              ></span>
-              <span>DJP Online connected · {{ verifiedCompany.name }}</span>
-            </p>
-            <dl class="doc-step__facts">
-              <div><dt>NPWP</dt><dd>{{ verifiedCompany.npwp }}</dd></div>
-              <div><dt>NITKU</dt><dd>{{ verifiedCompany.nitku }}</dd></div>
-            </dl>
-          </div>
-
-          <section :aria-label="`Documents in ${activeCategory.label}`">
-            <ul class="doc-step__list">
-              <FinancingUploadRow
-                v-for="item in activeCategory.items"
-                :key="item.id"
-                :item="item"
-                :ready="isReady(item)"
-                :uploading="uploadingId === item.id"
-                :replacing="replacingId === item.id"
-                :busy="uploadingId !== null || replacingId !== null"
-                :file-name="fileNameFor(item)"
-                @upload="emit('upload', item)"
-                @replace="emit('replace', item)"
-                @view="emit('view', item)"
-              />
+            <ul class="m-0 flex list-none flex-col p-0">
+              <li v-for="step in stepSummaries" :key="step.id">
+                <button
+                  type="button"
+                  :class="
+                    cn(
+                      'flex h-9 w-full items-center gap-2 pl-3 text-left text-xs leading-4 transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
+                      step.id === activeStep.id
+                        ? 'font-semibold text-default'
+                        : 'font-normal text-secondary hover:text-default',
+                    )
+                  "
+                  :aria-current="step.id === activeStep.id ? 'step' : undefined"
+                  @click="emit('update:activeCategoryId', step.id)"
+                >
+                  <span
+                    class="doc-step__mask-icon size-4 shrink-0"
+                    :class="step.complete ? 'text-icon-success' : 'text-secondary'"
+                    :style="{
+                      '--mask-icon': step.complete
+                        ? `url('/icons/ui-actions/check-circle.svg')`
+                        : `url('/icons/ui-actions/circle-dashed.svg')`,
+                    }"
+                    aria-hidden="true"
+                  />
+                  <span class="truncate">{{ step.label }}</span>
+                </button>
+              </li>
             </ul>
-          </section>
-        </template>
-      </div>
-    </Transition>
+          </nav>
+        </aside>
 
-    <div class="doc-step__actions">
-      <p v-if="showError && !activeComplete" role="alert" class="doc-step__error">
-        {{
-          isReviewStep
-            ? 'Complete the missing required items above before submitting.'
-            : isDisbursementStep
-              ? disbursementError
-              : 'Upload the required documents in this step, or choose Skip for now to continue with another step.'
-        }}
-      </p>
+        <!-- Center Column: Header + Form/Documents -->
+        <div class="min-w-0 lg:col-span-3 lg:col-start-2 lg:row-start-1">
+          <slot name="context" />
 
-      <div class="doc-step__buttons">
-        <TooltipProvider :delay-duration="150">
-          <div class="doc-step__help-actions">
-            <Tooltip>
-              <TooltipTrigger as-child>
+          <button
+            v-if="!directMode"
+            type="button"
+            class="mb-4 inline-flex items-center gap-1 rounded-xs py-1 text-sm leading-5 font-medium text-secondary transition-colors hover:text-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+            :disabled="submitting"
+            @click="emit('backToHub')"
+          >
+            <span
+              class="doc-step__mask-icon size-4"
+              style="--mask-icon: url('/icons/ui-actions/arrow-back.svg')"
+              aria-hidden="true"
+            />
+            <span>Back to Hub</span>
+          </button>
+
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex min-w-0 flex-1 flex-col gap-1">
+              <p class="m-0 text-xs leading-4 font-medium text-secondary">Financing documents</p>
+              <h1 id="apply-step-title" tabindex="-1" class="m-0 text-xl leading-7 font-semibold text-default">
                 <button
                   type="button"
-                  class="doc-step__help-btn"
-                  aria-label="Invite colleague"
-                  @click="inviteColleague"
+                  class="-mx-1 inline-flex items-center gap-1 rounded-sm p-1 text-left text-xl leading-7 font-semibold text-default hover:bg-surface-secondary focus-visible:outline-2 focus-visible:outline-brand lg:hidden"
+                  aria-haspopup="dialog"
+                  @click="groupsOpen = true"
                 >
+                  <span>{{ activeStep.label }}</span>
                   <span
-                    class="doc-step__mask-icon doc-step__help-icon doc-step__help-icon--wide"
-                    style="--mask-icon: url('/icons/social/group-add.svg')"
+                    class="doc-step__mask-icon size-5 text-secondary"
+                    style="--mask-icon: url('/icons/ui-actions/expand-more.svg')"
                     aria-hidden="true"
-                  ></span>
+                  />
                 </button>
-              </TooltipTrigger>
-              <TooltipContent>Invite colleague</TooltipContent>
-            </Tooltip>
+                <span class="hidden lg:inline">{{ activeStep.label }}</span>
+              </h1>
+            </div>
 
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <button
-                  type="button"
-                  class="doc-step__help-btn"
-                  aria-label="Chat with Credor"
-                  @click="chatWithCredor"
-                >
-                  <span
-                    class="doc-step__mask-icon doc-step__help-icon"
-                    style="--mask-icon: url('/icons/communications/chat.svg')"
-                    aria-hidden="true"
-                  ></span>
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>Chat with Credor</TooltipContent>
-            </Tooltip>
+            <div class="doc-step__ring-wrap" :aria-label="`Overall documents ${overallProgress}% complete`">
+              <svg class="doc-step__ring" viewBox="0 0 44 44" aria-hidden="true">
+                <circle class="doc-step__ring-track" cx="22" cy="22" r="20" />
+                <circle
+                  class="doc-step__ring-value"
+                  cx="22"
+                  cy="22"
+                  r="20"
+                  :stroke-dasharray="ringLength"
+                  :stroke-dashoffset="ringLength * (1 - overallProgress / 100)"
+                />
+              </svg>
+              <span class="doc-step__ring-label">{{ overallProgress }}%</span>
+            </div>
+          </div>
 
-            <Tooltip>
-              <TooltipTrigger as-child>
-                <button
-                  type="button"
-                  class="doc-step__help-btn"
-                  aria-label="Setup meeting"
-                  @click="setupMeeting"
-                >
+          <div class="-mx-1 mt-6 overflow-x-hidden px-1">
+            <Transition :name="stepDirection === 'forward' ? 'step-forward' : 'step-back'" mode="out-in">
+              <div :key="activeStep.id" class="flex flex-col gap-4">
+                <template v-if="isReviewStep">
+                  <div
+                    v-if="totalMissingCount > 0"
+                    role="status"
+                    class="doc-step__review-banner doc-step__review-banner--warning"
+                  >
+                    {{ totalMissingCount }}
+                    {{ totalMissingCount === 1 ? 'required item needs' : 'required items need' }}
+                    attention. You can upload or edit documents directly below.
+                  </div>
+
+                  <div
+                    v-else
+                    role="status"
+                    class="doc-step__review-banner doc-step__review-banner--success"
+                  >
+                    All required documents and disbursement details are ready.
+                  </div>
+
+                  <Accordion
+                    v-model="expandedReviewGroups"
+                    type="multiple"
+                    class="flex flex-col gap-4"
+                    aria-label="Review documents by category"
+                  >
+                    <AccordionItem
+                      v-for="entry in categoryReviewList"
+                      :key="entry.category.id"
+                      :value="entry.category.id"
+                    >
+                      <AccordionTrigger>
+                        <span class="doc-step__acc-head">
+                          <span class="doc-step__acc-title">{{ entry.category.label }}</span>
+                          <span class="doc-step__acc-meta">
+                            <template v-if="entry.missingRequired > 0">
+                              {{ entry.missingRequired }}
+                              {{ entry.missingRequired === 1 ? 'required document missing' : 'required documents missing' }}
+                            </template>
+                            <template v-else>
+                              {{ entry.readyCount }}/{{ entry.total }} documents ready
+                            </template>
+                          </span>
+                        </span>
+                        <span
+                          v-if="entry.complete"
+                          class="doc-step__mask-icon doc-step__acc-done-icon"
+                          style="--mask-icon: url('/icons/ui-actions/check-circle.svg')"
+                          aria-hidden="true"
+                        ></span>
+                        <span v-else class="doc-step__acc-missing-dot" aria-hidden="true"></span>
+                      </AccordionTrigger>
+
+                      <AccordionContent>
+                        <ul class="m-0 flex list-none flex-col divide-y divide-divider rounded-lg border border-subtle bg-surface px-4 py-1">
+                          <FinancingUploadRow
+                            v-for="item in entry.category.items"
+                            :key="item.id"
+                            :item="item"
+                            :ready="isReady(item)"
+                            :uploading="uploadingId === item.id"
+                            :replacing="replacingId === item.id"
+                            :busy="uploadingId !== null || replacingId !== null"
+                            :file-name="fileNameFor(item)"
+                            @upload="emit('upload', item)"
+                            @replace="emit('replace', item)"
+                            @view="emit('view', item)"
+                          />
+                        </ul>
+                      </AccordionContent>
+                    </AccordionItem>
+                  </Accordion>
+
+                  <div class="flex items-center justify-between gap-4 rounded-lg border border-subtle bg-surface-secondary p-4">
+                    <div class="doc-step__review-disbursement-copy">
+                      <p class="doc-step__acc-title">Disbursement account &amp; consents</p>
+                      <p class="doc-step__acc-meta">
+                        <template v-if="isDisbursementComplete && selectedBankAccount">
+                          Bank {{ selectedBankAccount.bank }} · {{ selectedBankAccount.number }} · All consents confirmed
+                        </template>
+                        <template v-else-if="!selectedBankAccount">
+                          No disbursement account selected yet
+                        </template>
+                        <template v-else>
+                          Bank {{ selectedBankAccount.bank }} selected ·
+                          {{ consentItems.length - consents.length }} consent box remaining
+                        </template>
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      color="neutral"
+                      size="small"
+                      @click="emit('update:activeCategoryId', 'disbursement')"
+                    >
+                      {{ isDisbursementComplete ? 'Edit' : 'Complete' }}
+                    </Button>
+                  </div>
+                </template>
+
+                <template v-else-if="isDisbursementStep">
+                  <p class="m-0 text-sm leading-5 text-secondary">
+                    Choose where approved financing funds will be disbursed and confirm the required consents.
+                  </p>
+
+                  <fieldset class="m-0 flex flex-col gap-3 border-0 p-0">
+                    <legend class="doc-step__sr-only">Disbursement account</legend>
+                    <label
+                      v-for="account in bankAccounts"
+                      :key="account.id"
+                      :class="
+                        cn(
+                          'flex min-h-14 cursor-pointer flex-col gap-2 rounded-xl border px-4 py-3 transition-colors',
+                          bankId === account.id
+                            ? 'border-brand bg-info-surface-subtle'
+                            : 'border-subtle bg-surface hover:bg-surface-hover',
+                        )
+                      "
+                    >
+                      <span class="doc-step__bank-header">
+                        <input
+                          type="radio"
+                          name="apply-bank"
+                          :checked="bankId === account.id"
+                          @change="emit('update:bankId', account.id)"
+                        />
+                        <span class="doc-step__bank-name">Bank {{ account.bank }}</span>
+                      </span>
+                      <dl class="doc-step__bank-facts">
+                        <div><dt>Account holder</dt><dd>{{ account.holder }}</dd></div>
+                        <div><dt>Account number</dt><dd>{{ account.number }}</dd></div>
+                        <div><dt>Bank reconciliation</dt><dd>{{ account.note }}</dd></div>
+                      </dl>
+                    </label>
+                  </fieldset>
+
+                  <p class="m-0 text-xs leading-4 text-secondary">
+                    Financing partners are licensed and supervised by OJK. You review and accept a lender
+                    offer before any funds are disbursed.
+                  </p>
+
+                  <div class="flex flex-col gap-3">
+                    <Checkbox
+                      v-for="item in consentItems"
+                      :key="item.id"
+                      :model-value="consents.includes(item.id)"
+                      :label="item.label"
+                      @update:model-value="emit('toggleConsent', item.id, $event)"
+                    />
+                  </div>
+                </template>
+
+                <template v-else-if="activeCategory">
+                  <section :aria-label="`Documents in ${activeCategory.label}`">
+                    <ul class="m-0 flex list-none flex-col divide-y divide-divider p-0">
+                      <FinancingUploadRow
+                        v-for="item in activeCategory.items"
+                        :key="item.id"
+                        :item="item"
+                        :ready="isReady(item)"
+                        :uploading="uploadingId === item.id"
+                        :replacing="replacingId === item.id"
+                        :busy="uploadingId !== null || replacingId !== null"
+                        :file-name="fileNameFor(item)"
+                        @upload="emit('upload', item)"
+                        @replace="emit('replace', item)"
+                        @view="emit('view', item)"
+                      />
+                    </ul>
+                  </section>
+
+                  <div
+                    v-if="activeCategory.id === 'company' && djpConnected"
+                    class="mt-4 flex flex-col gap-2 rounded-xl border border-subtle bg-surface-secondary px-4 py-3"
+                  >
+                    <p class="doc-step__verified">
+                      <span
+                        class="doc-step__mask-icon doc-step__verified-icon"
+                        style="--mask-icon: url('/icons/ui-actions/check-circle.svg')"
+                        aria-hidden="true"
+                      ></span>
+                      <span>DJP Online connected · {{ verifiedCompany.name }}</span>
+                    </p>
+                    <dl class="doc-step__facts">
+                      <div><dt>NPWP</dt><dd>{{ verifiedCompany.npwp }}</dd></div>
+                      <div><dt>NITKU</dt><dd>{{ verifiedCompany.nitku }}</dd></div>
+                    </dl>
+                  </div>
+                </template>
+              </div>
+            </Transition>
+          </div>
+        </div>
+
+        <!-- Right Column: Help & Support -->
+        <aside
+          class="mt-6 border-t border-divider pt-6 lg:col-span-1 lg:col-start-5 lg:row-start-1 lg:mt-0 lg:self-start lg:border-0 lg:pt-0"
+          aria-label="Help and support"
+        >
+          <div class="lg:sticky lg:top-6">
+            <h2 class="mb-3 text-xs leading-4 font-medium text-secondary">
+              Need help with documents?
+            </h2>
+            <div class="-mx-2 flex flex-col gap-3">
+              <Button
+                type="button"
+                variant="ghost"
+                size="small"
+                class="justify-start px-2 text-xs leading-4 text-default"
+                @click="setupMeeting"
+              >
+                <template #leadingIcon>
                   <span
-                    class="doc-step__mask-icon doc-step__help-icon"
+                    class="doc-step__mask-icon size-4 text-secondary"
                     style="--mask-icon: url('/icons/common-actions/event.svg')"
                     aria-hidden="true"
-                  ></span>
-                </button>
-              </TooltipTrigger>
-              <TooltipContent>Setup meeting</TooltipContent>
-            </Tooltip>
-          </div>
-        </TooltipProvider>
+                  />
+                </template>
+                Book a call
+              </Button>
 
-        <div class="doc-step__right-actions">
+              <Button
+                type="button"
+                variant="ghost"
+                size="small"
+                class="justify-start px-2 text-xs leading-4 text-default"
+                @click="chatWithCredor"
+              >
+                <template #leadingIcon>
+                  <span
+                    class="doc-step__mask-icon size-4 text-secondary"
+                    style="--mask-icon: url('/icons/communications/chat.svg')"
+                    aria-hidden="true"
+                  />
+                </template>
+                Chat with Credor
+              </Button>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="small"
+                class="justify-start px-2 text-xs leading-4 text-default"
+                @click="inviteColleague"
+              >
+                <template #leadingIcon>
+                  <span
+                    class="doc-step__mask-icon size-4 text-secondary"
+                    style="--mask-icon: url('/icons/social/group-add.svg')"
+                    aria-hidden="true"
+                  />
+                </template>
+                Ask a colleague
+              </Button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </main>
+
+    <!-- Sticky Footer -->
+    <footer class="shrink-0 border-t border-divider bg-surface">
+      <div class="mx-auto grid w-full max-w-5xl grid-cols-1 items-center gap-6 px-4 py-3.5 sm:px-6 lg:grid-cols-5 lg:gap-8">
+        <p
+          v-if="showError && !activeComplete"
+          role="alert"
+          class="m-0 text-sm leading-5 text-error lg:col-span-3 lg:col-start-2"
+        >
+          {{
+            isReviewStep
+              ? 'Complete the missing required items above before submitting.'
+              : isDisbursementStep
+                ? disbursementError
+                : 'Upload the required documents in this step, or choose Skip for now to continue with another step.'
+          }}
+        </p>
+
+        <div class="flex items-center justify-end gap-3 lg:col-span-3 lg:col-start-2">
           <Button
             v-if="!isReviewStep && !activeComplete"
             type="button"
@@ -537,7 +624,7 @@ function advance(validateCurrent: boolean) {
           </Button>
         </div>
       </div>
-    </div>
+    </footer>
 
     <FinancingDocGroupSheet
       v-model:open="groupsOpen"

@@ -405,29 +405,158 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="apply">
+  <div class="apply flex h-dvh w-screen flex-col overflow-hidden bg-surface text-default">
     <CredorFinancingOnboardingDialog v-model:open="onboardingOpen" />
 
-    <header class="apply__topbar">
-      <div class="apply__topbar-left">
+    <header class="h-14 shrink-0 border-b border-divider bg-surface">
+      <div class="mx-auto flex h-full w-full max-w-5xl items-center gap-3 px-4 sm:px-6">
         <button
           type="button"
-          class="apply__close"
+          class="-ml-1.5 inline-flex size-8 items-center justify-center rounded-full text-default transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:cursor-not-allowed disabled:opacity-40"
           :disabled="submitting"
           aria-label="Close application"
           @click="goHome()"
         >
-          <img src="/icons/ui-actions/close.svg" alt="" aria-hidden="true" />
+          <img class="size-5" src="/icons/ui-actions/close.svg" alt="" aria-hidden="true" />
         </button>
-        <span class="apply__topbar-divider" aria-hidden="true"></span>
-        <span class="apply__topbar-title">Apply for Financing</span>
+        <span class="h-4.5 w-px bg-subtle" aria-hidden="true"></span>
+        <span class="text-sm leading-5 font-semibold text-default">Financing Application</span>
       </div>
     </header>
 
-    <main class="apply__stage">
-      <div class="apply__container">
+    <FinancingTaskHub
+      v-if="mode === 'hub'"
+      :djp-status="djp.status.value"
+      :docs-complete="docsComplete"
+      :docs-started="docsStarted"
+      :steps-done="stepsDoneCount"
+      :total-steps="totalDocSteps"
+      :submitting="submitting"
+      @open-djp="openDjpFromHub"
+      @open-documents="openDocumentsFromHub"
+      @submit="submit"
+      @cancel="goHome()"
+    >
+      <template v-if="partner || selectedInvoice || showProductContext" #context>
+        <section
+          class="apply__context"
+          aria-label="Application context"
+        >
+          <div v-if="showProductContext" class="apply__context-row apply__context-row--product">
+            <span class="apply__product-badge" aria-hidden="true">
+              <span
+                class="apply__product-icon"
+                style="--mask-icon: url('/icons/business-payments/payments.svg')"
+              ></span>
+            </span>
+            <div class="apply__context-identity">
+              <span class="apply__context-eyebrow">Applying for</span>
+              <span class="apply__context-name">{{ product.name }}</span>
+              <span class="apply__meta">{{ productContextMeta }}</span>
+            </div>
+          </div>
+
+          <div v-if="partner" class="apply__context-row">
+            <Avatar :initials="partner.initials" />
+            <div class="apply__context-identity">
+              <span class="apply__context-name">{{ partner.name }}</span>
+              <span class="apply__meta">
+                Verified partner · {{ partner.transactionCount }} transactions · avg {{ partner.averageTransaction }}
+              </span>
+            </div>
+          </div>
+
+          <div v-if="selectedInvoice" class="apply__context-row">
+            <Avatar :initials="initials(selectedInvoice.counterparty)" />
+            <div class="apply__context-identity">
+              <span class="apply__context-name">{{ selectedInvoice.counterparty }}</span>
+              <span class="apply__meta">{{ tab.counterpartyLabel }} · {{ selectedInvoice.invoiceNumber }}</span>
+            </div>
+            <div class="apply__context-due">
+              <span class="apply__due-note" :class="{ 'apply__due-note--overdue': selectedInvoice.overdue }">
+                {{ selectedInvoice.dueNote }}
+              </span>
+              <span class="apply__meta">Due {{ selectedInvoice.dueDate }}</span>
+            </div>
+            <span class="apply__context-amount">{{ formatRupiah(selectedInvoice.amount) }}</span>
+          </div>
+        </section>
+      </template>
+    </FinancingTaskHub>
+
+    <FinancingDocumentStep
+      v-else-if="mode === 'documents'"
+      v-model:active-category-id="activeCategoryId"
+      :categories="categories"
+      :djp-connected="isDjpConnected"
+      :direct-mode="directDocumentMode"
+      :bank-accounts="bankAccounts"
+      :consent-items="consentItems"
+      :bank-id="bankId"
+      :consents="consents"
+      :submitting="submitting"
+      :is-ready="isReady"
+      :file-name-for="fileNameFor"
+      :uploading-id="uploadingId"
+      :replacing-id="replacingId"
+      @update:bank-id="bankId = $event"
+      @toggle-consent="toggleConsent"
+      @upload="upload"
+      @replace="replace"
+      @view="view"
+      @back-to-hub="directDocumentMode ? goHome() : ((navDirection = 'back'), (mode = 'hub'))"
+      @submit="submit"
+    >
+      <template v-if="partner || selectedInvoice || showProductContext" #context>
+        <section
+          class="apply__context mb-6"
+          aria-label="Application context"
+        >
+          <div v-if="showProductContext" class="apply__context-row apply__context-row--product">
+            <span class="apply__product-badge" aria-hidden="true">
+              <span
+                class="apply__product-icon"
+                style="--mask-icon: url('/icons/business-payments/payments.svg')"
+              ></span>
+            </span>
+            <div class="apply__context-identity">
+              <span class="apply__context-eyebrow">Applying for</span>
+              <span class="apply__context-name">{{ product.name }}</span>
+              <span class="apply__meta">{{ productContextMeta }}</span>
+            </div>
+          </div>
+
+          <div v-if="partner" class="apply__context-row">
+            <Avatar :initials="partner.initials" />
+            <div class="apply__context-identity">
+              <span class="apply__context-name">{{ partner.name }}</span>
+              <span class="apply__meta">
+                Verified partner · {{ partner.transactionCount }} transactions · avg {{ partner.averageTransaction }}
+              </span>
+            </div>
+          </div>
+
+          <div v-if="selectedInvoice" class="apply__context-row">
+            <Avatar :initials="initials(selectedInvoice.counterparty)" />
+            <div class="apply__context-identity">
+              <span class="apply__context-name">{{ selectedInvoice.counterparty }}</span>
+              <span class="apply__meta">{{ tab.counterpartyLabel }} · {{ selectedInvoice.invoiceNumber }}</span>
+            </div>
+            <div class="apply__context-due">
+              <span class="apply__due-note" :class="{ 'apply__due-note--overdue': selectedInvoice.overdue }">
+                {{ selectedInvoice.dueNote }}
+              </span>
+              <span class="apply__meta">Due {{ selectedInvoice.dueDate }}</span>
+            </div>
+            <span class="apply__context-amount">{{ formatRupiah(selectedInvoice.amount) }}</span>
+          </div>
+        </section>
+      </template>
+    </FinancingDocumentStep>
+
+    <main v-else class="min-h-0 flex-1 overflow-y-auto">
+      <div class="mx-auto flex w-full max-w-2xl flex-col gap-4 px-4 py-6 sm:px-6 sm:py-8">
         <button
-          v-if="!(mode === 'hub' || (mode === 'documents' && directDocumentMode))"
           type="button"
           class="apply__back"
           :disabled="submitting"
@@ -443,153 +572,115 @@ onBeforeUnmount(() => {
           </span>
         </button>
 
-      <!-- Context strip when opened from a specific partner, invoice row, or financing product card -->
-      <section
-        v-if="partner || selectedInvoice || showProductContext"
-        class="apply__context"
-        aria-label="Application context"
-      >
-        <div v-if="showProductContext" class="apply__context-row apply__context-row--product">
-          <span class="apply__product-badge" aria-hidden="true">
-            <span
-              class="apply__product-icon"
-              style="--mask-icon: url('/icons/business-payments/payments.svg')"
-            ></span>
-          </span>
-          <div class="apply__context-identity">
-            <span class="apply__context-eyebrow">Applying for</span>
-            <span class="apply__context-name">{{ product.name }}</span>
-            <span class="apply__meta">{{ productContextMeta }}</span>
-          </div>
-        </div>
-
-        <div v-if="partner" class="apply__context-row">
-          <Avatar :initials="partner.initials" />
-          <div class="apply__context-identity">
-            <span class="apply__context-name">{{ partner.name }}</span>
-            <span class="apply__meta">
-              Verified partner · {{ partner.transactionCount }} transactions · avg {{ partner.averageTransaction }}
+        <!-- Context strip when opened from a specific partner, invoice row, or financing product card -->
+        <section
+          v-if="partner || selectedInvoice || showProductContext"
+          class="apply__context"
+          aria-label="Application context"
+        >
+          <div v-if="showProductContext" class="apply__context-row apply__context-row--product">
+            <span class="apply__product-badge" aria-hidden="true">
+              <span
+                class="apply__product-icon"
+                style="--mask-icon: url('/icons/business-payments/payments.svg')"
+              ></span>
             </span>
-          </div>
-        </div>
-
-        <div v-if="selectedInvoice" class="apply__context-row">
-          <Avatar :initials="initials(selectedInvoice.counterparty)" />
-          <div class="apply__context-identity">
-            <span class="apply__context-name">{{ selectedInvoice.counterparty }}</span>
-            <span class="apply__meta">{{ tab.counterpartyLabel }} · {{ selectedInvoice.invoiceNumber }}</span>
-          </div>
-          <div class="apply__context-due">
-            <span class="apply__due-note" :class="{ 'apply__due-note--overdue': selectedInvoice.overdue }">
-              {{ selectedInvoice.dueNote }}
-            </span>
-            <span class="apply__meta">Due {{ selectedInvoice.dueDate }}</span>
-          </div>
-          <span class="apply__context-amount">{{ formatRupiah(selectedInvoice.amount) }}</span>
-        </div>
-      </section>
-
-      <Transition :name="navDirection === 'forward' ? 'slide-forward' : 'slide-back'" mode="out-in">
-        <div :key="screenKey" class="apply__screen">
-          <FinancingTaskHub
-            v-if="mode === 'hub'"
-            :djp-status="djp.status.value"
-            :docs-complete="docsComplete"
-            :docs-started="docsStarted"
-            :steps-done="stepsDoneCount"
-            :total-steps="totalDocSteps"
-            :submitting="submitting"
-            @open-djp="openDjpFromHub"
-            @open-documents="openDocumentsFromHub"
-            @submit="submit"
-            @cancel="goHome()"
-          />
-
-          <div v-else-if="mode === 'djp'" class="apply__djp-step">
-            <template v-if="manualOpen">
-              <div class="apply__heading">
-                <h1 id="apply-step-title" tabindex="-1">Enter company details manually</h1>
-              </div>
-              <PersonalisationVerifyStep
-                v-if="manualStep === 'verify'"
-                :company="verifiedCompany"
-                :npwp="npwp"
-                :verifying="verifying"
-                :verified="verified"
-                :consent="manualConsent"
-                @update:npwp="npwp = $event"
-                @update:consent="manualConsent = $event"
-                @verify="verifyManualNpwp"
-              />
-              <PersonalisationCoretaxStep
-                v-else
-                :company="verifiedCompany"
-                :credentials="credentials"
-                @update:credentials="credentials = $event"
-              />
-              <div class="apply__step-footer">
-                <Button
-                  type="button"
-                  variant="outline"
-                  color="neutral"
-                  @click="navDirection = 'back'; manualOpen = false"
-                >
-                  Back to Connect DJP
-                </Button>
-                <Button type="button" color="primary" :disabled="!canContinueManual" @click="continueManual">
-                  Save &amp; Continue
-                </Button>
-              </div>
-            </template>
-
-            <template v-else>
-              <DjpConnectCard
-                :status="djp.status.value"
-                :done-count="djp.doneCount.value"
-                :seconds-left="djp.secondsLeft.value"
-                :connected-at="djp.connectedAt.value"
-                context="financing"
-                :manual-key="djp.manualKey.value"
-                @connect="openLoginDialog"
-                @manual="openManual"
-              />
-              <div v-if="djp.status.value === 'connected'" class="apply__step-footer">
-                <Button
-                  type="button"
-                  color="primary"
-                  @click="navDirection = 'back'; mode = 'hub'"
-                >
-                  Back to Hub
-                </Button>
-              </div>
-            </template>
+            <div class="apply__context-identity">
+              <span class="apply__context-eyebrow">Applying for</span>
+              <span class="apply__context-name">{{ product.name }}</span>
+              <span class="apply__meta">{{ productContextMeta }}</span>
+            </div>
           </div>
 
-          <FinancingDocumentStep
-            v-else
-            v-model:active-category-id="activeCategoryId"
-            :categories="categories"
-            :djp-connected="isDjpConnected"
-            :direct-mode="directDocumentMode"
-            :bank-accounts="bankAccounts"
-            :consent-items="consentItems"
-            :bank-id="bankId"
-            :consents="consents"
-            :submitting="submitting"
-            :is-ready="isReady"
-            :file-name-for="fileNameFor"
-            :uploading-id="uploadingId"
-            :replacing-id="replacingId"
-            @update:bank-id="bankId = $event"
-            @toggle-consent="toggleConsent"
-            @upload="upload"
-            @replace="replace"
-            @view="view"
-            @back-to-hub="directDocumentMode ? goHome() : ((navDirection = 'back'), (mode = 'hub'))"
-            @submit="submit"
-          />
-        </div>
-      </Transition>
+          <div v-if="partner" class="apply__context-row">
+            <Avatar :initials="partner.initials" />
+            <div class="apply__context-identity">
+              <span class="apply__context-name">{{ partner.name }}</span>
+              <span class="apply__meta">
+                Verified partner · {{ partner.transactionCount }} transactions · avg {{ partner.averageTransaction }}
+              </span>
+            </div>
+          </div>
+
+          <div v-if="selectedInvoice" class="apply__context-row">
+            <Avatar :initials="initials(selectedInvoice.counterparty)" />
+            <div class="apply__context-identity">
+              <span class="apply__context-name">{{ selectedInvoice.counterparty }}</span>
+              <span class="apply__meta">{{ tab.counterpartyLabel }} · {{ selectedInvoice.invoiceNumber }}</span>
+            </div>
+            <div class="apply__context-due">
+              <span class="apply__due-note" :class="{ 'apply__due-note--overdue': selectedInvoice.overdue }">
+                {{ selectedInvoice.dueNote }}
+              </span>
+              <span class="apply__meta">Due {{ selectedInvoice.dueDate }}</span>
+            </div>
+            <span class="apply__context-amount">{{ formatRupiah(selectedInvoice.amount) }}</span>
+          </div>
+        </section>
+
+        <Transition :name="navDirection === 'forward' ? 'slide-forward' : 'slide-back'" mode="out-in">
+          <div :key="screenKey" class="apply__screen">
+            <div class="apply__djp-step">
+              <template v-if="manualOpen">
+                <div class="apply__heading">
+                  <h1 id="apply-step-title" tabindex="-1">Enter company details manually</h1>
+                </div>
+                <PersonalisationVerifyStep
+                  v-if="manualStep === 'verify'"
+                  :company="verifiedCompany"
+                  :npwp="npwp"
+                  :verifying="verifying"
+                  :verified="verified"
+                  :consent="manualConsent"
+                  @update:npwp="npwp = $event"
+                  @update:consent="manualConsent = $event"
+                  @verify="verifyManualNpwp"
+                />
+                <PersonalisationCoretaxStep
+                  v-else
+                  :company="verifiedCompany"
+                  :credentials="credentials"
+                  @update:credentials="credentials = $event"
+                />
+                <div class="apply__step-footer">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    color="neutral"
+                    @click="navDirection = 'back'; manualOpen = false"
+                  >
+                    Back to Connect DJP
+                  </Button>
+                  <Button type="button" color="primary" :disabled="!canContinueManual" @click="continueManual">
+                    Save &amp; Continue
+                  </Button>
+                </div>
+              </template>
+
+              <template v-else>
+                <DjpConnectCard
+                  :status="djp.status.value"
+                  :done-count="djp.doneCount.value"
+                  :seconds-left="djp.secondsLeft.value"
+                  :connected-at="djp.connectedAt.value"
+                  context="financing"
+                  :manual-key="djp.manualKey.value"
+                  @connect="openLoginDialog"
+                  @manual="openManual"
+                />
+                <div v-if="djp.status.value === 'connected'" class="apply__step-footer">
+                  <Button
+                    type="button"
+                    color="primary"
+                    @click="navDirection = 'back'; mode = 'hub'"
+                  >
+                    Back to Hub
+                  </Button>
+                </div>
+              </template>
+            </div>
+          </div>
+        </Transition>
       </div>
     </main>
 

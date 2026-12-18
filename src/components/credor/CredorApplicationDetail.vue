@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
-import { Alert } from '@/components/ui/alert'
 import { Avatar } from '@/components/ui/avatar'
 import { Button } from '@/components/ui/button'
+import StatusBadge from '@/components/credor/StatusBadge.vue'
+import { type FinancingStatusKey } from '@/components/credor/statusConfig'
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from '@/components/ui/sheet'
 import { Timeline, type TimelineItem } from '@/components/ui/timeline'
 import { credorPartners } from '@/components/credor/partners'
@@ -157,6 +158,12 @@ const offersOpen = ref(false)
 const confirmedOffer = ref('')
 const confirmedLender = computed(() => offers.value.find((offer) => offer.id === confirmedOffer.value)?.lender ?? '')
 
+const statusBadgeKey = computed<FinancingStatusKey>(() => {
+  if (!invoice.value) return 'rejected'
+  if (confirmedOffer.value) return 'approved'
+  return 'in_progress'
+})
+
 const tabOrder = ['financing', 'applicant'] as const
 
 /** Arrow keys move between the two tabs, following the ARIA tabs pattern. */
@@ -201,7 +208,58 @@ const timeline = computed<TimelineItem[]>(() => [
 </script>
 
 <template>
-  <div class="application-detail">
+  <div v-if="application && showSubmitted" class="mx-auto flex w-full max-w-155 flex-col gap-6 py-8">
+    <div class="flex flex-col gap-3">
+      <div class="flex items-center gap-2.5">
+        <StatusBadge :status="invoice ? 'in_progress' : 'rejected'" />
+        <span class="text-xs leading-4 font-medium text-secondary">
+          {{ invoice ? '2 to 3 business days' : 'Action needed' }}
+        </span>
+      </div>
+      <h1 id="application-detail-title" tabindex="-1" class="m-0 text-xl leading-7 font-semibold text-default">
+        {{ invoice ? 'Application submitted' : 'Application saved' }}
+      </h1>
+      <p class="m-0 text-sm leading-5 text-secondary">
+        {{
+          invoice
+            ? 'We are reviewing your documents and application details. You will be notified when lenders send offers.'
+            : `Attach ${itemArticle} so financing partners can review your application.`
+        }}
+      </p>
+    </div>
+
+    <div class="flex flex-col gap-3 border-t border-divider pt-6">
+      <p class="m-0 text-xs leading-4 font-medium text-secondary">Next recommended step</p>
+      <div class="flex flex-wrap items-center gap-3">
+        <Button
+          v-if="!invoice"
+          type="button"
+          color="primary"
+          @click="openAddInvoice"
+        >
+          Add {{ itemTitle.toLowerCase() }}
+        </Button>
+        <Button
+          type="button"
+          :variant="invoice ? 'default' : 'outline'"
+          :color="invoice ? 'primary' : 'neutral'"
+          @click="showSubmitted = false"
+        >
+          View status
+        </Button>
+        <Button
+          type="button"
+          variant="outline"
+          color="neutral"
+          @click="goHome()"
+        >
+          Back to Home
+        </Button>
+      </div>
+    </div>
+  </div>
+
+  <div v-else class="application-detail">
     <div class="application-detail__header">
       <button type="button" class="application-detail__back" @click="goHome()">
         <span class="application-detail__back-icon" aria-hidden="true"></span>
@@ -215,19 +273,6 @@ const timeline = computed<TimelineItem[]>(() => [
         <span class="application-detail__number">{{ applicationId }}</span>
       </p>
     </div>
-
-    <Alert
-      v-if="application && showSubmitted"
-      status="success"
-      :title-text="invoice ? 'Application submitted' : 'Application saved'"
-      :description-text="
-        invoice
-          ? 'We are checking your documents. You will be notified when lenders send offers.'
-          : `Add ${itemArticle} to send it to financing partners.`
-      "
-      :has-action="false"
-      @dismiss="showSubmitted = false"
-    />
 
     <div v-if="application" class="application-detail__grid">
       <section class="application-detail__card application-detail__main">
@@ -395,20 +440,18 @@ const timeline = computed<TimelineItem[]>(() => [
         <section class="application-detail__card application-detail__side-card" aria-labelledby="status-title">
           <div class="application-detail__card-header">
             <h2 id="status-title">Status</h2>
-            <span
-              class="application-detail__badge"
-              :class="invoice ? 'application-detail__badge--info' : 'application-detail__badge--warning'"
-            >
-              {{ invoice ? (confirmedOffer ? 'Contract selected' : 'Contract selection') : application.status }}
-            </span>
+            <StatusBadge
+              :status="statusBadgeKey"
+              :label="invoice ? (confirmedOffer ? 'Active' : undefined) : application.status"
+            />
           </div>
           <template v-if="invoice">
-            <p class="application-detail__text">
-              {{
-                confirmedOffer
-                  ? `You chose the offer from ${confirmedLender}. Upload the payment agreement to receive your funds.`
-                  : 'You have received loan contract offers. Review them and choose the contract that suits you.'
-              }}
+            <p v-if="!confirmedOffer" class="m-0 text-sm leading-5">
+              <span class="text-default">Verification in review</span>
+              <span class="text-secondary"> · 2 to 3 business days</span>
+            </p>
+            <p v-else class="application-detail__text">
+              You chose the offer from {{ confirmedLender }}. Upload the payment agreement to receive your funds.
             </p>
             <div class="application-detail__lenders">
               <span>Contract offers</span>
@@ -423,7 +466,7 @@ const timeline = computed<TimelineItem[]>(() => [
               class="application-detail__button application-detail__add"
               @click="offersOpen = true"
             >
-              See and select a contract
+              View status
             </Button>
           </template>
           <template v-else>
@@ -451,12 +494,10 @@ const timeline = computed<TimelineItem[]>(() => [
         >
           <div class="application-detail__card-header">
             <h2 id="agreement-title">Payment agreement</h2>
-            <span
-              class="application-detail__badge"
-              :class="agreementState === 'uploaded' ? 'application-detail__badge--success' : 'application-detail__badge--warning'"
-            >
-              {{ agreementState === 'uploaded' ? 'Uploaded' : 'Not uploaded' }}
-            </span>
+            <StatusBadge
+              :status="agreementState === 'uploaded' ? 'approved' : 'in_progress'"
+              :label="agreementState === 'uploaded' ? 'Uploaded' : 'Not uploaded'"
+            />
           </div>
           <p class="application-detail__text">
             To ensure your funds are disbursed, upload your payment agreement. This step is needed for a

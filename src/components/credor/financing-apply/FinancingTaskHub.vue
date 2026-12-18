@@ -59,107 +59,115 @@ const docsActionLabel = computed(() => {
 </script>
 
 <template>
-  <div class="task-hub">
-    <header class="task-hub__header">
-      <h1 id="apply-step-title" tabindex="-1" class="task-hub__title">Apply for Financing</h1>
-      <p class="task-hub__subtitle">
-        Complete these two steps in any order. You can upload your documents first or connect DJP Online first.
-      </p>
-    </header>
+  <div class="flex min-h-0 flex-1 flex-col">
+    <main class="min-h-0 flex-1 overflow-y-auto">
+      <div class="mx-auto flex w-full max-w-2xl flex-col gap-5 px-4 py-6 sm:px-6 sm:py-8">
+        <slot name="context" />
 
-    <div class="task-hub__tasks">
-      <p class="task-hub__ready-count" aria-live="polite">{{ readyCount }} of 2 ready</p>
+        <header class="task-hub__header">
+          <h1 id="apply-step-title" tabindex="-1" class="task-hub__title">Apply for Financing</h1>
+          <p class="task-hub__subtitle">
+            Complete these two steps in any order. You can upload your documents first or connect DJP Online first.
+          </p>
+        </header>
 
-      <ul class="task-hub__list">
-        <li class="task-hub__card">
-          <div class="task-hub__card-main">
-            <span
-              class="task-hub__icon"
-              :class="djpTaskStatus === 'done' ? 'task-hub__icon--done' : 'task-hub__icon--default'"
-              :style="{
-                '--mask-icon':
-                  djpTaskStatus === 'done'
-                    ? `url('/icons/ui-actions/check-circle.svg')`
-                    : `url('/icons/custom/connectors.svg')`,
-              }"
-              aria-hidden="true"
-            ></span>
+        <div class="task-hub__tasks">
+          <p class="task-hub__ready-count" aria-live="polite">{{ readyCount }} of 2 ready</p>
 
-            <div class="task-hub__card-body">
-              <div class="task-hub__card-top">
-                <h2 class="task-hub__card-title">Connect DJP Online</h2>
-                <span class="task-hub__badge" :class="STATUS_BADGE[djpTaskStatus].className">
-                  {{ STATUS_BADGE[djpTaskStatus].label }}
-                </span>
+          <ul class="task-hub__list">
+            <li class="task-hub__card">
+              <div class="task-hub__card-main">
+                <span
+                  class="task-hub__icon"
+                  :class="djpTaskStatus === 'done' ? 'task-hub__icon--done' : 'task-hub__icon--default'"
+                  :style="{
+                    '--mask-icon':
+                      djpTaskStatus === 'done'
+                        ? `url('/icons/ui-actions/check-circle.svg')`
+                        : `url('/icons/custom/connectors.svg')`,
+                  }"
+                  aria-hidden="true"
+                ></span>
+
+                <div class="task-hub__card-body">
+                  <div class="task-hub__card-top">
+                    <h2 class="task-hub__card-title">Connect DJP Online</h2>
+                    <span class="task-hub__badge" :class="STATUS_BADGE[djpTaskStatus].className">
+                      {{ STATUS_BADGE[djpTaskStatus].label }}
+                    </span>
+                  </div>
+                  <p class="task-hub__card-desc">
+                    {{
+                      djpStatus === 'connected'
+                        ? `${verifiedCompany.name} · NPWP ${verifiedCompany.npwp}`
+                        : 'Fills in your company NPWP details and gets you offers that fit your business.'
+                    }}
+                  </p>
+                </div>
               </div>
-              <p class="task-hub__card-desc">
-                {{
-                  djpStatus === 'connected'
-                    ? `${verifiedCompany.name} · NPWP ${verifiedCompany.npwp}`
-                    : 'Fills in your company NPWP details and gets you offers that fit your business.'
-                }}
-              </p>
-            </div>
-          </div>
 
-          <div class="task-hub__card-actions">
-            <Button type="button" variant="outline" color="neutral" size="small" @click="emit('openDjp')">
-              {{ djpActionLabel }}
-            </Button>
-          </div>
-        </li>
-
-        <li class="task-hub__card">
-          <div class="task-hub__card-main">
-            <span
-              class="task-hub__icon"
-              :class="docsTaskStatus === 'done' ? 'task-hub__icon--done' : 'task-hub__icon--default'"
-              :style="{
-                '--mask-icon':
-                  docsTaskStatus === 'done'
-                    ? `url('/icons/ui-actions/check-circle.svg')`
-                    : `url('/icons/text-formatting/description.svg')`,
-              }"
-              aria-hidden="true"
-            ></span>
-
-            <div class="task-hub__card-body">
-              <div class="task-hub__card-top">
-                <h2 class="task-hub__card-title">Upload documents</h2>
-                <span class="task-hub__badge" :class="STATUS_BADGE[docsTaskStatus].className">
-                  {{ STATUS_BADGE[docsTaskStatus].label }}
-                </span>
+              <div class="task-hub__card-actions">
+                <Button type="button" variant="outline" color="neutral" size="small" @click="emit('openDjp')">
+                  {{ djpActionLabel }}
+                </Button>
               </div>
-              <p class="task-hub__card-desc">
-                Required verification documents for your financing application.
-              </p>
-              <p class="task-hub__card-meta">{{ stepsDone }} of {{ totalSteps }} steps done</p>
-            </div>
-          </div>
+            </li>
 
-          <div class="task-hub__card-actions">
-            <Button type="button" variant="outline" color="neutral" size="small" @click="emit('openDocuments')">
-              {{ docsActionLabel }}
-            </Button>
-          </div>
-        </li>
-      </ul>
-    </div>
+            <li class="task-hub__card">
+              <div class="task-hub__card-main">
+                <span
+                  class="task-hub__icon"
+                  :class="docsTaskStatus === 'done' ? 'task-hub__icon--done' : 'task-hub__icon--default'"
+                  :style="{
+                    '--mask-icon':
+                      docsTaskStatus === 'done'
+                        ? `url('/icons/ui-actions/check-circle.svg')`
+                        : `url('/icons/text-formatting/description.svg')`,
+                  }"
+                  aria-hidden="true"
+                ></span>
 
-    <div class="task-hub__footer">
-      <Button type="button" variant="outline" color="neutral" :disabled="submitting" @click="emit('cancel')">
-        Cancel
-      </Button>
-      <Button
-        type="button"
-        color="primary"
-        :disabled="readyCount < 2 || submitting"
-        :aria-busy="submitting"
-        @click="emit('submit')"
-      >
-        {{ submitting ? 'Submitting…' : 'Submit documents' }}
-      </Button>
-    </div>
+                <div class="task-hub__card-body">
+                  <div class="task-hub__card-top">
+                    <h2 class="task-hub__card-title">Upload documents</h2>
+                    <span class="task-hub__badge" :class="STATUS_BADGE[docsTaskStatus].className">
+                      {{ STATUS_BADGE[docsTaskStatus].label }}
+                    </span>
+                  </div>
+                  <p class="task-hub__card-desc">
+                    Required verification documents for your financing application.
+                  </p>
+                  <p class="task-hub__card-meta">{{ stepsDone }} of {{ totalSteps }} steps done</p>
+                </div>
+              </div>
+
+              <div class="task-hub__card-actions">
+                <Button type="button" variant="outline" color="neutral" size="small" @click="emit('openDocuments')">
+                  {{ docsActionLabel }}
+                </Button>
+              </div>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </main>
+
+    <footer class="shrink-0 border-t border-divider bg-surface">
+      <div class="mx-auto flex w-full max-w-2xl items-center justify-end gap-3 px-4 py-3.5 sm:px-6">
+        <Button type="button" variant="outline" color="neutral" :disabled="submitting" @click="emit('cancel')">
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          color="primary"
+          :disabled="readyCount < 2 || submitting"
+          :aria-busy="submitting"
+          @click="emit('submit')"
+        >
+          {{ submitting ? 'Submitting…' : 'Submit documents' }}
+        </Button>
+      </div>
+    </footer>
   </div>
 </template>
 
