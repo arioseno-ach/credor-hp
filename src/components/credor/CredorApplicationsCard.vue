@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { Button } from '@/components/ui/button'
+import StatusBadge from '@/components/credor/StatusBadge.vue'
+import type { FinancingStatusKey } from '@/components/credor/statusConfig'
 import type { BcaBankFeed, LoanApplication } from '@/lib/prototype/types'
 import { useAppView } from '@/composables/useAppView'
 
@@ -26,6 +28,13 @@ function selectApplication(application: LoanApplication): void {
 
 function toggleApplication(id: string): void {
   expandedApplicationId.value = expandedApplicationId.value === id ? null : id
+}
+
+function statusKeyFor(status: string): FinancingStatusKey {
+  const normalized = status.toLowerCase()
+  if (normalized.includes('approved') || normalized.includes('active')) return 'approved'
+  if (normalized.includes('needed') || normalized.includes('rejected')) return 'rejected'
+  return 'in_progress'
 }
 </script>
 
@@ -173,7 +182,11 @@ function toggleApplication(id: string): void {
                 </span>
               </span>
             </span>
-            <span class="applications-card__row-status">{{ application.status }}</span>
+            <StatusBadge
+              :status="statusKeyFor(application.status)"
+              :label="statusKeyFor(application.status) === 'in_progress' ? undefined : application.status"
+              class="applications-card__row-status"
+            />
           </button>
 
           <span v-if="application.source" class="applications-card__row-action">View details</span>
