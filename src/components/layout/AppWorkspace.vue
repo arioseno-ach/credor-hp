@@ -167,30 +167,17 @@ function closeMobileNav(label?: string) {
 
 .apply-modal-enter-active,
 .apply-modal-leave-active {
-  transition: opacity 200ms ease;
-}
-
-.apply-modal-enter-active .apply-modal-sheet,
-.apply-modal-leave-active .apply-modal-sheet {
-  transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 200ms ease;
+  transition: transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .apply-modal-enter-from,
 .apply-modal-leave-to {
-  opacity: 0;
-}
-
-.apply-modal-enter-from .apply-modal-sheet,
-.apply-modal-leave-to .apply-modal-sheet {
-  opacity: 0;
-  transform: translateY(10px);
+  transform: translateY(100%);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .apply-modal-enter-active,
-  .apply-modal-leave-active,
-  .apply-modal-enter-active .apply-modal-sheet,
-  .apply-modal-leave-active .apply-modal-sheet {
+  .apply-modal-leave-active {
     transition: none;
   }
 }

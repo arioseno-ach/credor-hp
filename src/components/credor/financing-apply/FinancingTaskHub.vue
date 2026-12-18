@@ -149,17 +149,11 @@ const docsActionLabel = computed(() => {
             </li>
           </ul>
         </div>
-      </div>
-    </main>
 
-    <footer class="shrink-0 border-t border-divider bg-surface">
-      <div class="mx-auto flex w-full max-w-2xl items-center justify-end gap-3 px-4 py-3.5 sm:px-6">
-        <Button type="button" variant="outline" color="neutral" :disabled="submitting" @click="emit('cancel')">
-          Cancel
-        </Button>
         <Button
           type="button"
           color="primary"
+          class="w-full"
           :disabled="readyCount < 2 || submitting"
           :aria-busy="submitting"
           @click="emit('submit')"
@@ -167,7 +161,7 @@ const docsActionLabel = computed(() => {
           {{ submitting ? 'Submitting…' : 'Submit documents' }}
         </Button>
       </div>
-    </footer>
+    </main>
   </div>
 </template>
 
