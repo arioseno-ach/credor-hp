@@ -419,7 +419,6 @@ onBeforeUnmount(() => {
         >
           <img class="size-5" src="/icons/ui-actions/close.svg" alt="" aria-hidden="true" />
         </button>
-        <span class="h-4.5 w-px bg-subtle" aria-hidden="true"></span>
         <span class="text-sm leading-5 font-semibold text-default">Financing Application</span>
       </div>
     </header>

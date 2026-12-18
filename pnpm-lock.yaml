@@ -11,6 +11,9 @@ importers:
       '@fontsource-variable/inter':
         specifier: ^5.3.0
         version: 5.3.0
+      '@fontsource-variable/lexend':
+        specifier: ^5.3.1
+        version: 5.3.1
       '@tailwindcss/vite':
         specifier: ^4.3.3
         version: 4.3.3(vite@8.3.2(@types/node@24.19.1)(jiti@2.7.0))
@@ -90,6 +93,9 @@ packages:
 
   '@fontsource-variable/inter@5.3.0':
     resolution: {integrity: sha512-OupL48va4JNofb97w6NYeF9S7W/kHNKM0Er8Dem5nqi4jeOLrVJDoE8tZEpnMJmtkvNbB1EIPPwHcdkF6b1oUA==}
+
+  '@fontsource-variable/lexend@5.3.1':
+    resolution: {integrity: sha512-kBjVMJ9fHCEq4eItFfuujkrSMOeW/tfCWcbKtjtTG9W1QsVV12r6vRPHmhebJXAPfrJeviZL1AuaZHwoDk09BQ==}
 
   '@internationalized/date@3.12.4':
     resolution: {integrity: sha512-M1dEn4c1U1HsSlaVR8upZtSqvXrTkHDfv18H01uCSJyjVLDxnBR38v/fMxecmlwXKR4i9HeZcmgQAPE6A+aGJQ==}
@@ -889,6 +895,8 @@ snapshots:
       vue: 3.5.43(typescript@6.0.3)
 
   '@fontsource-variable/inter@5.3.0': {}
+
+  '@fontsource-variable/lexend@5.3.1': {}
 
   '@internationalized/date@3.12.4':
     dependencies:

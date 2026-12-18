@@ -188,6 +188,14 @@ watch(
   },
 )
 
+function goBack() {
+  if (activeIndex.value > 0) {
+    emit('update:activeCategoryId', stepSummaries.value[activeIndex.value - 1].id)
+    return
+  }
+  emit('backToHub')
+}
+
 function advance(validateCurrent: boolean) {
   if (validateCurrent && !isReviewStep.value && !activeComplete.value) {
     showError.value = true
@@ -217,7 +225,7 @@ function advance(validateCurrent: boolean) {
 <template>
   <div class="flex min-h-0 flex-1 flex-col">
     <main class="min-h-0 flex-1 overflow-y-auto">
-      <div class="mx-auto grid w-full max-w-5xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-5 lg:gap-8">
+      <div class="mx-auto grid w-full max-w-5xl grid-cols-1 gap-6 px-4 pt-6 pb-6 sm:px-6 sm:pt-8 sm:pb-8 lg:grid-cols-5 lg:gap-8 lg:pb-0">
         <!-- Left Column: Sticky Step Navigation -->
         <aside class="hidden lg:col-span-1 lg:col-start-1 lg:row-start-1 lg:block" aria-label="Document steps">
           <nav class="sticky top-6 relative border-l-2 border-divider">
@@ -263,18 +271,18 @@ function advance(validateCurrent: boolean) {
           <slot name="context" />
 
           <button
-            v-if="!directMode"
+            v-if="!directMode || activeIndex > 0"
             type="button"
             class="mb-4 inline-flex items-center gap-1 rounded-xs py-1 text-sm leading-5 font-medium text-secondary transition-colors hover:text-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
             :disabled="submitting"
-            @click="emit('backToHub')"
+            @click="goBack"
           >
             <span
               class="doc-step__mask-icon size-4"
               style="--mask-icon: url('/icons/ui-actions/arrow-back.svg')"
               aria-hidden="true"
             />
-            <span>Back to Hub</span>
+            <span>{{ activeIndex > 0 ? 'Back' : 'Back to Hub' }}</span>
           </button>
 
           <div class="flex items-center justify-between gap-3">
@@ -509,6 +517,41 @@ function advance(validateCurrent: boolean) {
               </div>
             </Transition>
           </div>
+
+          <div class="sticky bottom-0 z-10 mt-2 flex flex-col gap-3 bg-surface pt-2 pb-2 lg:pb-8">
+            <p
+              v-if="showError && !activeComplete"
+              role="alert"
+              class="m-0 text-sm leading-5 text-error"
+            >
+              {{
+                isReviewStep
+                  ? 'Complete the missing required items above before submitting.'
+                  : isDisbursementStep
+                    ? disbursementError
+                    : 'Upload the required documents in this step to continue.'
+              }}
+            </p>
+
+            <Button
+              type="button"
+              color="primary"
+              class="w-full"
+              :disabled="submitting || (directMode && isReviewStep && !allComplete)"
+              :aria-busy="submitting"
+              @click="advance(false)"
+            >
+              {{
+                isReviewStep
+                  ? directMode
+                    ? submitting
+                      ? 'Submitting…'
+                      : 'Submit documents'
+                    : 'Back to Hub'
+                  : 'Continue'
+              }}
+            </Button>
+          </div>
         </div>
 
         <!-- Right Column: Help & Support -->
@@ -520,111 +563,50 @@ function advance(validateCurrent: boolean) {
             <h2 class="mb-3 text-xs leading-4 font-medium text-secondary">
               Need help with documents?
             </h2>
-            <div class="-mx-2 flex flex-col gap-3">
-              <Button
+            <div class="-mx-3 flex flex-col gap-1">
+              <button
                 type="button"
-                variant="ghost"
-                size="small"
-                class="justify-start px-2 text-xs leading-4 text-default"
+                class="inline-flex items-center gap-2 rounded-full px-3 py-2 text-left text-xs leading-4 font-medium text-default transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                 @click="setupMeeting"
               >
-                <template #leadingIcon>
-                  <span
-                    class="doc-step__mask-icon size-4 text-secondary"
-                    style="--mask-icon: url('/icons/common-actions/event.svg')"
-                    aria-hidden="true"
-                  />
-                </template>
-                Book a call
-              </Button>
+                <span
+                  class="doc-step__mask-icon size-4 shrink-0 text-secondary"
+                  style="--mask-icon: url('/icons/common-actions/event.svg')"
+                  aria-hidden="true"
+                />
+                <span>Book a call</span>
+              </button>
 
-              <Button
+              <button
                 type="button"
-                variant="ghost"
-                size="small"
-                class="justify-start px-2 text-xs leading-4 text-default"
+                class="inline-flex items-center gap-2 rounded-full px-3 py-2 text-left text-xs leading-4 font-medium text-default transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                 @click="chatWithCredor"
               >
-                <template #leadingIcon>
-                  <span
-                    class="doc-step__mask-icon size-4 text-secondary"
-                    style="--mask-icon: url('/icons/communications/chat.svg')"
-                    aria-hidden="true"
-                  />
-                </template>
-                Chat with Credor
-              </Button>
+                <span
+                  class="doc-step__mask-icon size-4 shrink-0 text-secondary"
+                  style="--mask-icon: url('/icons/communications/chat.svg')"
+                  aria-hidden="true"
+                />
+                <span>Chat with Credor</span>
+              </button>
 
-              <Button
+              <button
                 type="button"
-                variant="ghost"
-                size="small"
-                class="justify-start px-2 text-xs leading-4 text-default"
+                class="inline-flex items-center gap-2 rounded-full px-3 py-2 text-left text-xs leading-4 font-medium text-default transition-colors hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
                 @click="inviteColleague"
               >
-                <template #leadingIcon>
-                  <span
-                    class="doc-step__mask-icon size-4 text-secondary"
-                    style="--mask-icon: url('/icons/social/group-add.svg')"
-                    aria-hidden="true"
-                  />
-                </template>
-                Ask a colleague
-              </Button>
+                <span
+                  class="doc-step__mask-icon size-4 shrink-0 text-secondary"
+                  style="--mask-icon: url('/icons/social/group-add.svg')"
+                  aria-hidden="true"
+                />
+                <span>Ask a colleague</span>
+              </button>
             </div>
           </div>
         </aside>
       </div>
     </main>
-
-    <!-- Sticky Footer -->
-    <footer class="shrink-0 border-t border-divider bg-surface">
-      <div class="mx-auto grid w-full max-w-5xl grid-cols-1 items-center gap-6 px-4 py-3.5 sm:px-6 lg:grid-cols-5 lg:gap-8">
-        <p
-          v-if="showError && !activeComplete"
-          role="alert"
-          class="m-0 text-sm leading-5 text-error lg:col-span-3 lg:col-start-2"
-        >
-          {{
-            isReviewStep
-              ? 'Complete the missing required items above before submitting.'
-              : isDisbursementStep
-                ? disbursementError
-                : 'Upload the required documents in this step, or choose Skip for now to continue with another step.'
-          }}
-        </p>
-
-        <div class="flex items-center justify-end gap-3 lg:col-span-3 lg:col-start-2">
-          <Button
-            v-if="!isReviewStep && !activeComplete"
-            type="button"
-            variant="outline"
-            color="neutral"
-            :disabled="submitting"
-            @click="advance(false)"
-          >
-            Skip for now
-          </Button>
-          <Button
-            type="button"
-            color="primary"
-            :disabled="submitting || (directMode && isReviewStep && !allComplete)"
-            :aria-busy="submitting"
-            @click="advance(true)"
-          >
-            {{
-              isReviewStep
-                ? directMode
-                  ? submitting
-                    ? 'Submitting…'
-                    : 'Submit documents'
-                  : 'Back to Hub'
-                : 'Continue'
-            }}
-          </Button>
-        </div>
-      </div>
-    </footer>
 
     <FinancingDocGroupSheet
       v-model:open="groupsOpen"
