@@ -220,9 +220,9 @@ function advance(validateCurrent: boolean) {
       <div class="mx-auto grid w-full max-w-5xl grid-cols-1 gap-6 px-4 py-6 sm:px-6 sm:py-8 lg:grid-cols-5 lg:gap-8">
         <!-- Left Column: Sticky Step Navigation -->
         <aside class="hidden lg:col-span-1 lg:col-start-1 lg:row-start-1 lg:block" aria-label="Document steps">
-          <nav class="sticky top-6 relative border-l border-divider">
+          <nav class="sticky top-6 relative border-l-2 border-divider">
             <span
-              class="pointer-events-none absolute -left-px top-1 h-7 w-0.5 bg-primary transition-transform duration-200"
+              class="pointer-events-none absolute -left-0.5 top-1 h-7 w-0.5 bg-primary transition-transform duration-200"
               :style="{ transform: `translateY(${activeIndex * 36}px)` }"
               aria-hidden="true"
             />
